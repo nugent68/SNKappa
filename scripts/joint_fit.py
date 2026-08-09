@@ -32,7 +32,12 @@ from snkappa.kappa import angular_sep_arcsec
 
 OUT = Path("output/joint/joint_fit.json")
 SLOPE_TH = -5.0 / np.log(10.0)
-N_PERM = 2000
+import os
+# 1e5 by default so the quoted significance is a MEASURED tail
+# probability rather than a Gaussian extrapolation from the null width:
+# with 2000 shuffles the smallest resolvable p is 5e-4 (z = 3.3), well
+# short of the observed separation. Override with JOINT_N_PERM.
+N_PERM = int(os.environ.get("JOINT_N_PERM", 100000))
 
 T0 = time.time()
 def log(msg):
@@ -205,10 +210,19 @@ def main():
         for g in groups:
             yp[g] = yr[rng.permutation(g)]
         perm[k] = np.polyfit(xr, yp, 1, w=wr)[0]
-    p_perm = max(float(np.mean(perm <= b)), 1.0 / N_PERM)
+    n_exceed = int(np.sum(perm <= b))
+    p_measured = n_exceed / N_PERM          # 0 if nothing beat the data
+    p_perm = max(p_measured, 1.0 / N_PERM)
     z_perm = float(abs(b - perm.mean()) / perm.std())
-    log(f"permutation (dedup): p = {p_perm:.2e}, "
-        f"null sigma = {perm.std():.3f} (z = {z_perm:.2f})")
+    # z implied by the measured tail (or by the 1/N floor when the tail
+    # is empty), reported alongside the null-width z so the two are not
+    # confused
+    from scipy import stats as _st
+    z_from_p = float(_st.norm.isf(p_perm))
+    log(f"permutation (dedup): {n_exceed}/{N_PERM} shuffles beat the "
+        f"data -> p {'=' if n_exceed else '<'} {p_perm:.1e} "
+        f"(z {'=' if n_exceed else '>'} {z_from_p:.2f}); "
+        f"null sigma = {perm.std():.3f} gives z = {z_perm:.2f}")
 
     out = {
         "n_rows": n, "n_unique": n_unique,
@@ -228,6 +242,9 @@ def main():
         "representative_sensitivity_slope_sd": float(np.std(alts)),
         "stacked_gls_consistency": [bgls, egls],
         "permutation": {"n_perm": N_PERM, "p_one_sided": p_perm,
+                        "n_exceeding": n_exceed,
+                        "p_is_upper_limit": bool(n_exceed == 0),
+                        "z_from_measured_p": z_from_p,
                         "null_sigma": float(perm.std()),
                         "z_equiv": z_perm},
     }

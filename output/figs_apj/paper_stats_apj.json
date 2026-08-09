@@ -414,10 +414,13 @@
    0.36544643973570856
   ],
   "permutation": {
-   "n_perm": 2000,
-   "p_one_sided": 0.0005,
-   "null_sigma": 0.4435907509450336,
-   "z_equiv": 4.354981485169593
+   "n_perm": 1000000,
+   "p_one_sided": 4e-06,
+   "n_exceeding": 4,
+   "p_is_upper_limit": false,
+   "z_from_measured_p": 4.465183915584823,
+   "null_sigma": 0.44263983311051514,
+   "z_equiv": 4.340823124157765
   }
  },
  "latent_des": {

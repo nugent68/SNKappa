@@ -37,6 +37,13 @@ arithmetic errors. All points addressed; `notes/` holds the report,
   Figures 1–2 restyled (P9/P10); z_s rows added to the forest.
 - One referee point corrected rather than accepted: the 3.5σ clip is
   in the Union3 re-standardization, not DES (DES applies no HR clip).
+- **Permutation significance now measured, not extrapolated**: the
+  joint null used 2000 shuffles (smallest resolvable p = 5e-4,
+  z = 3.3) while the paper quoted z = 4.4 from the null width. Rerun
+  at 1e6 (`JOINT_N_PERM`, default raised): 4/1000000 shuffles beat the
+  data → **p = 4 × 10⁻⁶**, with z = 4.47 (measured tail) and 4.34
+  (null width) in agreement. joint_fit.json now records n_exceeding
+  and p_is_upper_limit so the distinction cannot be lost again.
 
 ## 2026-08-04 — Deep-NIR masses adopted as fiducial; FrankenBlast 8-band campaign
 
