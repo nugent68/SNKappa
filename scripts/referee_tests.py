@@ -202,7 +202,11 @@ def s3_dust(kap, salt, beta, rep=None):
         res["joint"] = {
             "n": int(g.sum()), "dc_dkappa": [b, e],
             "implied_delta_A": [float(dA), float(dA_err)],
-            "bound_delta_A_95": float(2.0 * abs(dA_err) + abs(dA)),
+            "bound_delta_A_95_one_sided": float(dA + 1.645 * dA_err),
+            "one_sided_note": ("extinction can only dim, so Delta A >= 0 "
+                               "physically; the correct limit is "
+                               "one-sided (95% upper) rather than a "
+                               "symmetric interval about zero"),
             "R_B": r_b, "beta": beta}
     return res
 
@@ -330,16 +334,58 @@ def s5_magbias(rep, kap, salt):
             continue
         faint = np.nanpercentile(g.mB, 95)
         keep[g.index[(g.mB > faint - 0.5).fillna(False)]] = False
-    s = r[keep & np.isfinite(r.mB)]
+    has_mb = np.isfinite(r.mB)
+    s = r[keep & has_mb]                      # bright subset
+    f = r[(~keep) & has_mb]                   # the excluded faint end
     b, e = bootstrap_slope(s.kappa_ext.to_numpy(), s.hr.to_numpy(),
                            s.MUERR.to_numpy(), RNG)
     b0, e0 = bootstrap_slope(r.kappa_ext.to_numpy(), r.hr.to_numpy(),
                              r.MUERR.to_numpy(), RNG)
-    return {"n_all": int(len(r)), "n_bright": int(len(s)),
-            "A_all": [b0 / SLOPE_TH, e0 / abs(SLOPE_TH)],
-            "A_bright_only": [b / SLOPE_TH, e / abs(SLOPE_TH)],
-            "cut": ("drop SNe within 0.5 mag of the 95th-percentile mB "
-                    "faint envelope of their (compilation, dz=0.15) cell")}
+    out = {"n_all": int(len(r)), "n_bright": int(len(s)),
+           "n_faint": int(len(f)),
+           "A_all": [b0 / SLOPE_TH, e0 / abs(SLOPE_TH)],
+           "A_bright_only": [b / SLOPE_TH, e / abs(SLOPE_TH)],
+           "cut": ("drop SNe within 0.5 mag of the 95th-percentile mB "
+                   "faint envelope of their (compilation, dz=0.15) cell"),
+           "note": ("the excluded faint subset is reported explicitly: a "
+                    "selection-induced spurious signal would INFLATE the "
+                    "full-sample amplitude, whereas the amplitude rises "
+                    "when the faint end is removed. A lower A at the "
+                    "faint end is expected benignly, since photo-z "
+                    "quality and prediction noise both degrade there and "
+                    "attenuate the weighted slope more strongly.")}
+    if len(f) > 50:
+        bf, ef = bootstrap_slope(f.kappa_ext.to_numpy(), f.hr.to_numpy(),
+                                 f.MUERR.to_numpy(), RNG)
+        out["A_faint_only"] = [bf / SLOPE_TH, ef / abs(SLOPE_TH)]
+    return out
+
+
+def budget(dust_sigma, a_ref=0.79, sys_ref=0.126, a_latent=1.173):
+    """Systematic budget on the LATENT amplitude (referee R2, R3).
+
+    The pre-existing budget is multiplicative and was evaluated at
+    A = 0.79, so it must be rescaled before being carried onto
+    A_latent; the dust term is an absolute shift in A and is added as
+    an uncertainty, while its (one-sided, non-negative) central value
+    is reported as a bias but NOT applied -- it is only 1.1 sigma.
+    """
+    frac = sys_ref / a_ref
+    sys_scaled = frac * a_latent
+    total = float(np.hypot(sys_scaled, dust_sigma))
+    return {"components_at_A_0.79": {"halo_chain": 0.10,
+                                     "cluster_mass": 0.06,
+                                     "w1_fallback": 0.03,
+                                     "mstar_calibration": 0.03,
+                                     "photoz": 0.02},
+            "quadrature_at_A_0.79": round(float(sys_ref), 3),
+            "fractional": round(float(frac), 4),
+            "rescaled_to_A_latent": round(float(sys_scaled), 3),
+            "dust_sigma": round(float(dust_sigma), 3),
+            "total_on_A_latent": round(total, 3),
+            "note": ("multiplicative budget rescaled from A = 0.79 to "
+                     "A_latent = 1.17, then the measured dust "
+                     "uncertainty added in quadrature")}
 
 
 # ----------------------------------------------------------------- S7b
@@ -385,34 +431,97 @@ def s8_union3():
 
 # ------------------------------------------------------------------ S1
 def s1_mock():
+    """lambda_mock and A_mock, each labelled by the configuration it was
+    actually measured in.
+
+    Referee R4 (second round) noted that our first response quoted a
+    ladder whose rungs came from different noise configurations. That
+    was a bookkeeping error on our side: every smoothed run
+    (mock_summary_sm*.json) was launched with the NOISELESS settings,
+    but the ladder's zero-kernel rung was taken from the noisy fiducial.
+    To make the mistake impossible to repeat, each summary is now
+    classified by reading its own stored args rather than by filename.
+    """
     base = Path("output/mock_dc2")
-    def amp(name):
+
+    def load(name):
         p = base / name
         if not p.exists():
             return None
         j = json.loads(p.read_text())
-        for k in ("A_mock_kappa", "A_mock", "amplitude"):
-            if k in j:
-                return j[k]
+        a = j.get("args", {})
+        # "noiseless" is a composite of four flags, not a single switch
+        noiseless = (a.get("sigz0", 0.03) < 0.01
+                     and a.get("mstar_scatter", 0.16) < 0.01)
+        return {"A": j.get("A_mock_kappa"),
+                "kernel_arcmin": float(a.get("smooth_arcmin", 0.0) or 0.0),
+                "noise": "noiseless" if noiseless else "fiducial",
+                "smhm": a.get("smhm_inverse", "posterior"),
+                "n_src": j.get("n_src"), "file": name}
+
+    runs = [load(f"mock_summary{t}.json") for t in
+            ("", "_noiseless", "_sm0.25", "_sm0.50", "_sm0.85",
+             "_sm1.30", "_sm1.30_noisy")]
+    runs = [r for r in runs if r and r["A"] and r["smhm"] == "posterior"]
+
+    def pick(noise, kernel):
+        for r in runs:
+            if r["noise"] == noise and abs(r["kernel_arcmin"] - kernel) < 1e-6:
+                return r
         return None
-    fid, nl = amp("mock_summary.json"), amp("mock_summary_noiseless.json")
-    ladder = {}
-    for tag in ("", "_sm0.25", "_sm0.50", "_sm0.85", "_sm1.30"):
-        a = amp(f"mock_summary{tag}.json")
-        if a:
-            ladder[tag or "_sm0.00"] = a
-    out = {"smoothing_ladder_A_mock_kappa": ladder,
-           "note": ("lambda_mock is the NOISE attenuation at fixed "
-                    "resolution (fiducial / noiseless); A_mock is the "
-                    "ABSOLUTE closure once the map-resolution kernel is "
-                    "matched. They are orthogonal, not sequential: the "
-                    "de-attenuated amplitude is not divided by A_mock.")}
-    if fid and nl:
-        lam = fid[0] / nl[0]
-        rel = np.hypot(fid[1] / fid[0], nl[1] / nl[0])
-        out["lambda_mock"] = [float(lam), float(lam * rel)]
-        out["A_fiducial"] = fid
-        out["A_noiseless"] = nl
+
+    out = {"runs": runs,
+           "note": (
+               "lambda and A_mock are evaluated at DIFFERENT kernels for "
+               "a principled reason, now demonstrable with the noisy "
+               "1.30' run. Attenuation of a weighted slope depends only "
+               "on the PREDICTOR: with pred_noisy = pred_clean + eps, "
+               "Cov(truth, pred) is unchanged and lambda = Var(clean) / "
+               "[Var(clean) + Var(eps)] -- independent of the truth's "
+               "resolution but NOT of the predictor's smoothing. The "
+               "real analysis uses an UNSMOOTHED point prediction, so "
+               "the applicable attenuation is the zero-kernel value. "
+               "A_mock instead asks whether the pipeline recovers the "
+               "correct amplitude against the mock's map-resolution "
+               "truth, which requires matching the kernel -- an artifact "
+               "of the simulation absent from real data, where both the "
+               "prediction and the magnification are point quantities. "
+               "Hence lambda at 0.00' (0.68) and A_mock at 1.30' (0.93). "
+               "The matched-rung lambda (0.47) is reported because the "
+               "referee asked for it: smoothing the predictor degrades "
+               "its noise properties, since per-galaxy mass and photo-z "
+               "errors do not average down as fast as the small-scale "
+               "signal sharpens. It is a diagnostic of the smoothed "
+               "predictor, not the correction applicable to this "
+               "analysis.")}
+
+    ladder = {f"{r['kernel_arcmin']:.2f}": r["A"]
+              for r in sorted(runs, key=lambda r: r["kernel_arcmin"])
+              if r["noise"] == "noiseless"}
+    out["noiseless_ladder_A_mock"] = ladder
+
+    def ratio(num, den):
+        lam = num["A"][0] / den["A"][0]
+        rel = np.hypot(num["A"][1] / num["A"][0], den["A"][1] / den["A"][0])
+        return [float(lam), float(lam * rel)]
+
+    for kernel, tag in ((0.0, "lambda_at_kernel_0.00"),
+                        (1.30, "lambda_at_kernel_1.30")):
+        n, d = pick("fiducial", kernel), pick("noiseless", kernel)
+        if n and d:
+            out[tag] = ratio(n, d)
+            out[tag + "_inputs"] = {"noisy": n["A"], "noiseless": d["A"]}
+
+    # de-attenuated weighted amplitude, with sigma(lambda) propagated
+    # (the first response under-propagated this: we quoted +-0.28)
+    A_w = [0.8238, 0.1753]
+    for tag in ("lambda_at_kernel_1.30", "lambda_at_kernel_0.00"):
+        lam = out.get(tag)
+        if lam:
+            v = A_w[0] / lam[0]
+            rel = np.hypot(A_w[1] / A_w[0], lam[1] / lam[0])
+            out["A_deattenuated_using_" + tag] = [float(v),
+                                                  float(v * rel)]
     return out
 
 
@@ -442,6 +551,9 @@ def main():
                      "three compilations (each closes a triangle)")},
         "S1_mock": s1_mock(),
     }
+    dj = res["S3_dust"].get("joint", {})
+    if dj:
+        res["R2_R3_budget"] = budget(abs(dj["implied_delta_A"][1]))
     OUT.write_text(json.dumps(res, indent=2, default=float))
 
     j = res["S3_dust"].get("joint", {})
@@ -466,9 +578,22 @@ def main():
           f"beta={res['S8_union3_standardization']['beta']:.3f} "
           f"HD rms={res['S8_union3_standardization']['hd_rms_mag']:.3f} mag")
     print(f"P4 triple overlap = {res['P4_overlap']['n_triple_overlap']}")
-    lm = res["S1_mock"].get("lambda_mock")
-    if lm:
-        print(f"S1 lambda_mock = {lm[0]:.3f} +- {lm[1]:.3f}")
+    for k in ("lambda_at_kernel_0.00", "lambda_at_kernel_1.30"):
+        v = res["S1_mock"].get(k)
+        if v:
+            print(f"S1 {k} = {v[0]:.3f} +- {v[1]:.3f}")
+    for k, v in res["S1_mock"].items():
+        if k.startswith("A_deattenuated"):
+            print(f"S1 {k} = {v[0]:.2f} +- {v[1]:.2f}")
+    b = res.get("R2_R3_budget")
+    if b:
+        print(f"R2/R3 systematic on A_latent: {b['rescaled_to_A_latent']} "
+              f"(rescaled) (+) {b['dust_sigma']} (dust) = "
+              f"{b['total_on_A_latent']}")
+    m = res["S5_magbias"]
+    if "A_faint_only" in m:
+        print(f"R6 A_faint = {m['A_faint_only'][0]:.3f} +- "
+              f"{m['A_faint_only'][1]:.3f} (N={m['n_faint']})")
     print(f"saved {OUT}")
 
 
