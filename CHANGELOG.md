@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-08-04 — Referee revision (accept after moderate revision)
+
+Preliminary report recommended acceptance after moderate revision; the
+referee independently reproduced most numbers and caught two real
+arithmetic errors. All points addressed; `notes/` holds the report,
+`referee_response.md` (Overleaf) is the point-by-point reply.
+- **New tests** (`scripts/referee_tests.py` → tracked
+  `output/referee/referee_tests.json`), all from existing artifacts:
+  dust null dc/dκ = +0.32 ± 0.28 (|ΔA| < 0.61, 95%); source-redshift
+  flatness χ² = 2.3/2 dof, p = 0.32; magnification-bias bright-cut
+  A = 0.99 ± 0.18 (vs 0.82 ± 0.18); clipped-SN ⟨κ⟩ = +0.0005 vs field
+  +0.0003; Union3 α = 0.122, β = 2.57, HD rms 0.199 mag; **103**
+  three-way overlaps (3564 − 747 + 103 = 2920); λ_mock = 0.684 ± 0.091
+  = A_fid/A_noiseless.
+- **Two statistical points the tests forced**: SALT c/x1 must be
+  de-meaned within (compilation, z-bin) exactly as the Hubble
+  residuals are — κ grows with z, so an unconditioned regression
+  measures light-curve selection and returned slopes disagreeing in
+  sign between compilations; and the joint dust fit runs on the
+  deduplicated 2920 sight lines, not 3564 stacked rows. (Also: CID
+  must be read as str — the same 17-digit-id trap as ls_id.)
+- **Headline change**: the unbiased latent amplitude
+  A = 1.17 ± 0.44 (stat) ± 0.13 (sys) now leads; 0.82 ± 0.18 is
+  labelled the attenuated raw slope; permutation nulls are primary
+  everywhere. λ_mock (noise attenuation at fixed resolution) and
+  A_mock (absolute closure at matched resolution) documented as
+  orthogonal, not sequential.
+- **Manuscript**: validation list → 10-row table; new dust and
+  magnification-bias paragraphs; diffuse-structure claim argued from
+  the cosmoDC2 closure; systematic quadrature 0.12 → 0.13; abstract
+  350 → 248 words; 11 new references (Kronborg+10 and Smith+14 as the
+  1–2σ antecedents, Ménard+10/+05, Wang+02, Marra+13, Quartin+14,
+  Rigault+20, Moster+13, Kravtsov+18, Johnston+07, George+12).
+  **Figure 5 (DESI trio) removed** per PI; content stated in text.
+  Figures 1–2 restyled (P9/P10); z_s rows added to the forest.
+- One referee point corrected rather than accepted: the 3.5σ clip is
+  in the Union3 re-standardization, not DES (DES applies no HR clip).
+
 ## 2026-08-04 — Deep-NIR masses adopted as fiducial; FrankenBlast 8-band campaign
 
 The VIDEO/UltraVISTA `nir_direct_fsf` estimator is now the fiducial for

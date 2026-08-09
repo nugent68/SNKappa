@@ -82,8 +82,10 @@ def f1_triptych(cats, stats):
     for ax, (name, d) in zip(axes, cats.items()):
         x, y = d.kappa_ext.to_numpy(), d.hr.to_numpy()
         m = (x > -0.015) & (x < 0.055)
-        ax.plot(x[m], y[m], ".", ms=1.8, color=GRAY, alpha=0.4,
-                rasterized=True)
+        # lighter scatter so the a priori prediction line -- the point of
+        # the figure -- reads clearly against it (referee P10)
+        ax.plot(x[m], y[m], ".", ms=1.6, color=GRAY, alpha=0.22,
+                rasterized=True, zorder=1)
         edges = np.quantile(x, np.linspace(0.02, 0.995, 8))
         for a_, b_ in zip(edges[:-1], edges[1:]):
             s = (x >= a_) & (x < b_)
@@ -92,16 +94,22 @@ def f1_triptych(cats, stats):
             w = 1 / d.MUERR.to_numpy()[s] ** 2
             ax.errorbar(np.average(x[s], weights=w),
                         np.average(y[s], weights=w),
-                        yerr=np.sqrt(1 / w.sum()), fmt="o", ms=3.5,
-                        color="k", lw=1, capsize=2, zorder=5)
+                        yerr=np.sqrt(1 / w.sum()), fmt="o", ms=6.0,
+                        color="k", lw=1.5, capsize=3,
+                        markeredgecolor="w", markeredgewidth=0.6,
+                        zorder=6)
         xx = np.linspace(-0.015, 0.055, 10)
-        ax.plot(xx, SLOPE_TH * xx, "--", color=VERM, lw=1.4)
-        ax.plot(xx, slopes[name][0] * xx, "-", color=BLUE, lw=1.4)
+        ax.plot(xx, SLOPE_TH * xx, "--", color=VERM, lw=2.0, zorder=5,
+                label=r"predicted $-2.171\,\kappa$")
+        ax.plot(xx, slopes[name][0] * xx, "-", color=BLUE, lw=1.6,
+                zorder=4, label="best fit")
         ax.set_xlim(-0.015, 0.055); ax.set_ylim(-0.42, 0.42)
         ax.axhline(0, color="k", lw=0.5, alpha=0.4)
-        ax.set_title(f"{name} (N={len(d)})", fontsize=9)
-        ax.set_xlabel(r"$\kappa_{\rm ext}$")
-    axes[0].set_ylabel(r"$\Delta\mu$ [mag]")
+        ax.set_title(f"{name} (N={len(d)})", fontsize=10)
+        ax.set_xlabel(r"$\kappa_{\rm ext}$", fontsize=10)
+        ax.tick_params(labelsize=9)
+    axes[0].set_ylabel(r"$\Delta\mu$ [mag]", fontsize=10)
+    axes[0].legend(fontsize=8, frameon=False, loc="lower left")
     fig.tight_layout(); fig.savefig(FIG / "f1_slopes.pdf")
     plt.close(fig)
 
@@ -156,6 +164,16 @@ def f3_forest(stats):
         if lf:
             rows.append((f"{key} latent EIV", lf["single"]["A"],
                          lf["single"]["A_err"], "method"))
+    # source-redshift bins (referee S4): A is flat in z_s by
+    # construction, so these rows are a strong systematics diagnostic
+    ref = stats.get("referee") or {}
+    zb = ref.get("S4_zbins", {})
+    for key, lbl in (("z_0.0_0.35", r"joint $z_s<0.35$"),
+                     ("z_0.35_0.65", r"joint $z_s\,0.35$-$0.65$"),
+                     ("z_0.65_2.0", r"joint $z_s>0.65$")):
+        v = zb.get(key)
+        if v:
+            rows.append((lbl, v["A"][0], v["A"][1], "zbin"))
     j = stats["joint"]
     rows.append(("JOINT (2920 sightlines)", j["A_joint"][0],
                  j["A_joint"][1], "joint"))
@@ -164,13 +182,16 @@ def f3_forest(stats):
     ypos = np.arange(len(rows))[::-1]
     ax.axvline(0, color=GRAY, lw=1, ls=":")
     ax.axvline(1, color=VERM, lw=1.4, ls="--")
-    colors = {"sub": "k", "main": BLUE, "method": GREEN, "joint": VERM}
+    colors = {"sub": "k", "main": BLUE, "method": GREEN, "joint": VERM,
+              "zbin": "#7B3294"}
     for yp, (lbl, a, e, cls) in zip(ypos, rows):
-        ax.errorbar(a, yp, xerr=e, fmt="o", color=colors[cls],
+        ax.errorbar(a, yp, xerr=e, fmt="s" if cls == "zbin" else "o",
+                    color=colors[cls],
                     ms=4.5 if cls in ("main", "joint") else 3.2,
                     lw=1.3, capsize=2.2)
     ax.set_yticks(ypos, [r[0] for r in rows], fontsize=7.5)
-    ax.set_xlabel(r"lensing amplitude $A$")
+    ax.set_xlabel(r"lensing amplitude $A$", fontsize=10)
+    ax.tick_params(axis="x", labelsize=9)
     ax.set_xlim(-1.6, 3.4)
     fig.tight_layout(); fig.savefig(FIG / "f3_forest.pdf")
     plt.close(fig)
@@ -190,10 +211,18 @@ def f4_closure():
                     label=f"{b['sample']} {b['zmin']}-{b['zmax']}")
         ax.plot(rp, np.array(b["ds_pred"]), "-", color=c, lw=1.2)
     ax.set_xscale("log"); ax.set_yscale("log")
-    ax.set_xlabel(r"$r_p$ [Mpc]")
-    ax.set_ylabel(r"$\Delta\Sigma$ [$M_\odot$/pc$^2$]")
-    ax.legend(fontsize=6, frameon=False)
-    ax.set_title("BOSS × KiDS-Legacy (public)", fontsize=8)
+    # plain tick values instead of matplotlib's 2x10^0 log defaults
+    # (referee P9), and fonts matched to the other figures
+    from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+    ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+    ax.xaxis.set_major_formatter(FuncFormatter(
+        lambda v, _: f"{v:g}" if v >= 0.1 else f"{v:.2f}"))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel(r"$r_p$ [Mpc]", fontsize=10)
+    ax.set_ylabel(r"$\Delta\Sigma$ [$M_\odot$/pc$^2$]", fontsize=10)
+    ax.tick_params(labelsize=9)
+    ax.legend(fontsize=7.5, frameon=False)
+    ax.set_title("BOSS × KiDS-Legacy (public)", fontsize=10)
     ax = axes[1]
     pts = []
     for b in boss["bins"]:
@@ -217,11 +246,12 @@ def f4_closure():
         ax.errorbar(m, a, yerr=e, fmt=mk, ms=3.5, color=c, lw=1,
                     capsize=1.5, label=lbl, alpha=0.85)
     ax.axhline(1, color="k", lw=0.8, ls="--")
-    ax.set_xlabel(r"median $\log M_\star$")
-    ax.set_ylabel(r"$A_{1h}$ = meas/pred")
+    ax.set_xlabel(r"median $\log M_\star$", fontsize=10)
+    ax.set_ylabel(r"$A_{1h}$ = meas/pred", fontsize=10)
     ax.set_ylim(0.4, 2.4)
-    ax.legend(fontsize=6.5, frameon=False)
-    ax.set_title("one-halo closure vs mass", fontsize=8)
+    ax.tick_params(labelsize=9)
+    ax.legend(fontsize=7.5, frameon=False)
+    ax.set_title("one-halo closure vs mass", fontsize=10)
     fig.tight_layout(); fig.savefig(FIG / "f4_closure.pdf")
     plt.close(fig)
 
@@ -271,25 +301,18 @@ def f5_f6_pairs(cats):
                              a.kappa_ext.to_numpy()[i1])[0, 1]), r2
 
 
-def f7_trio():
+def desi_trio():
+    """The three de-lensing Delta-Delta-chi2 legs.
+
+    No figure: three numbers and the 7.7 gap to 5 sigma are stated in
+    the text (the former Fig. 5 carried nothing the sentence does not).
+    """
     des = jload("output/des_full/desi_impact.json")
     dd_des = [s["ddchi2"] for s in des["scan"] if abs(s["A"] - 0.79) < .01][0]
     u3 = jload("output/union3/desi_leg.json")["ddchi2"]
     pp = jload("output/pantheon/gls_fit.json")["desi_pantheon_leg"]["ddchi2"]
-    fig, ax = plt.subplots(figsize=(3.6, 2.5))
-    labels = ["DES-SN5YR\n(4.2$\\sigma$ leg)", "Union3\n(3.8$\\sigma$)",
-              "Pantheon+\n(2.8$\\sigma$)"]
-    vals = [dd_des, u3, pp]
-    ax.bar(labels, vals, color=[BLUE, VERM, GREEN], width=0.55)
-    ax.axhline(7.7, color="k", ls="--", lw=1)
-    ax.text(0.02, 7.9, r"$\Delta\Delta\chi^2$ needed for $5\sigma$ (DES leg)",
-            fontsize=7)
-    ax.set_ylabel(r"$\Delta\Delta\chi^2$ from de-lensing")
-    ax.set_ylim(-1, 9)
-    ax.axhline(0, color="k", lw=0.6)
-    fig.tight_layout(); fig.savefig(FIG / "f7_desi_trio.pdf")
-    plt.close(fig)
-    return {"DES": dd_des, "Union3": u3, "PantheonP": pp}
+    return {"DES": dd_des, "Union3": u3, "PantheonP": pp,
+            "gap_to_5sigma_des_leg": 7.7}
 
 
 def main():
@@ -310,13 +333,14 @@ def main():
         "delens": jload("output/des_full/delens_demo.json"),
         "moments": jload("output/des_full/moments_test.json"),
         "latent_rob": jload("output/des_full/latent_robustness.json"),
+        "referee": jload("output/referee/referee_tests.json"),
     }
     f1_triptych(cats, stats)
     f2_zeropoint()
     forest = f3_forest(stats)
     f4_closure()
     r_du, r_pu = f5_f6_pairs(cats)
-    trio = f7_trio()
+    trio = desi_trio()
 
     # T1: top-15 sightlines across compilations (unique by position)
     allc = pd.concat([c.assign(compilation=n) for n, c in cats.items()])
