@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-08-09 — Referee round 2 (accept subject to R1–R7)
+
+Second report recommends acceptance with no further referee round. All
+seven points adopted; report and reply are laptop-local in `notes/`.
+- **New run**: cosmoDC2 with fiducial noise at the 1.30′ kernel
+  (Perlmutter) — A_noisy(1.30′) = 0.442 ± 0.082, so λ(1.30′) =
+  0.473 ± 0.097 against λ(0) = 0.684 ± 0.091.
+- **R4 was our error.** The ladder given in the round-1 reply mixed
+  the noisy zero-kernel run into an otherwise noiseless series, from
+  which the referee correctly deduced an impossible 1.36. True
+  noiseless ladder: 0.448/0.568/0.705/0.835/0.934. `referee_tests.py`
+  now classifies each rung from its own stored args. §4 also now
+  *derives* why λ and A_mock belong at different kernels: attenuation
+  is a property of the predictor (λ = Var(κ̂)/[Var(κ̂)+Var(ε)],
+  unsmoothed here), whereas A_mock needs the kernel because the mock
+  truth is a resolution-limited map with no counterpart in real data.
+- **R1/R3**: precision claims rebuilt on the unbiased amplitude
+  (38%/44% in A, ~50% in halo mass, was ~20%/25%); the multiplicative
+  budget rescaled 0.13 (at A = 0.79) → 0.19 (at A_latent) → **0.27**
+  with dust. Unity tension 0.3σ.
+- **R2**: dust in the budget (0.20); bound recast one-sided
+  (ΔA < 0.55, 95%); new Table 2 of directional biases. Also separated
+  the two dust effects the text had conflated — internal galaxy dust
+  biases the *predictor* (bounded at ~1% by the mass-swap tests, since
+  those SED codes fit dust jointly with mass), circumgalactic dust
+  dims the *supernova* and no SED fit can address it.
+- **R6**: σ_full = 0.178 < σ_bright = 0.183 (the referee's
+  "impossible" was rounding); A_faint = **−0.20 ± 0.30** (N = 1005),
+  3.4σ below the bright subset — the opposite sign to
+  magnification-bias contamination.
+- **R5/R7 + minors**: λ_mock line on the forest plot with a caption
+  naming the attenuated rows; one-sided convention and the Poisson ±2
+  on four counts; middle-bin clause; A_mock ≤ 1.01 direction; Table 1
+  rotated → portrait with expanded entries and a float fix.
+- σ(λ) now propagated: de-attenuated cross-check 1.20 ± 0.30 (was
+  ±0.28).
+
 ## 2026-08-04 — Referee revision (accept after moderate revision)
 
 Preliminary report recommended acceptance after moderate revision; the

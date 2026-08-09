@@ -182,6 +182,16 @@ def f3_forest(stats):
     ypos = np.arange(len(rows))[::-1]
     ax.axvline(0, color=GRAY, lw=1, ls=":")
     ax.axvline(1, color=VERM, lw=1.4, ls="--")
+    # referee R5: all but the latent rows are ATTENUATED weighted fits,
+    # which are not expected to reach A = 1. Mark the value they are
+    # expected to reach instead, so the figure and the text agree.
+    lam = ((ref.get("S1_mock") or {}).get("lambda_at_kernel_0.00")
+           or [0.684])[0]
+    ax.axvline(lam, color="#7B3294", lw=1.2, ls=":")
+    ax.text(lam, len(rows) - 0.4, r"$\lambda_{\rm mock}$", fontsize=7,
+            color="#7B3294", ha="center", va="bottom")
+    ax.text(1.0, len(rows) - 0.4, r"$A=1$", fontsize=7, color=VERM,
+            ha="center", va="bottom")
     colors = {"sub": "k", "main": BLUE, "method": GREEN, "joint": VERM,
               "zbin": "#7B3294"}
     for yp, (lbl, a, e, cls) in zip(ypos, rows):

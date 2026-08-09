@@ -1539,7 +1539,8 @@
      0.22436478112120933,
      0.19479201656053663
     ],
-    "bound_delta_A_95": 0.6139488142422826,
+    "bound_delta_A_95_one_sided": 0.5447976483632921,
+    "one_sided_note": "extinction can only dim, so Delta A >= 0 physically; the correct limit is one-sided (95% upper) rather than a symmetric interval about zero",
     "R_B": 4.1,
     "beta": 2.5721733792660944
    }
@@ -1607,6 +1608,7 @@
   "S5_magbias": {
    "n_all": 2920,
    "n_bright": 1915,
+   "n_faint": 1005,
    "A_all": [
     0.823840383465586,
     0.17791486421805258
@@ -1615,7 +1617,12 @@
     0.9945756758682665,
     0.18303169213079903
    ],
-   "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell"
+   "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell",
+   "note": "the excluded faint subset is reported explicitly: a selection-induced spurious signal would INFLATE the full-sample amplitude, whereas the amplitude rises when the faint end is removed. A lower A at the faint end is expected benignly, since photo-z quality and prediction noise both degrade there and attenuate the weighted slope more strongly.",
+   "A_faint_only": [
+    -0.19660901667148367,
+    0.3024112562416735
+   ]
   },
   "S7b_clipped": {
    "n_clipped_total": 14,
@@ -1648,41 +1655,159 @@
    "note": "rows - merges = unique; the excess of pair edges over merges counts supernovae present in all three compilations (each closes a triangle)"
   },
   "S1_mock": {
-   "smoothing_ladder_A_mock_kappa": {
-    "_sm0.00": [
-     0.30651066428876267,
-     0.031607228235201755
+   "runs": [
+    {
+     "A": [
+      0.30651066428876267,
+      0.031607228235201755
+     ],
+     "kernel_arcmin": 0.0,
+     "noise": "fiducial",
+     "smhm": "posterior",
+     "n_src": 1951,
+     "file": "mock_summary.json"
+    },
+    {
+     "A": [
+      0.44804533074844566,
+      0.03743085107240354
+     ],
+     "kernel_arcmin": 0.0,
+     "noise": "noiseless",
+     "smhm": "posterior",
+     "n_src": 1948,
+     "file": "mock_summary_noiseless.json"
+    },
+    {
+     "A": [
+      0.5682049602551138,
+      0.04297583978924744
+     ],
+     "kernel_arcmin": 0.25,
+     "noise": "noiseless",
+     "smhm": "posterior",
+     "n_src": 1948,
+     "file": "mock_summary_sm0.25.json"
+    },
+    {
+     "A": [
+      0.7051437063367224,
+      0.05254419289307274
+     ],
+     "kernel_arcmin": 0.5,
+     "noise": "noiseless",
+     "smhm": "posterior",
+     "n_src": 1948,
+     "file": "mock_summary_sm0.50.json"
+    },
+    {
+     "A": [
+      0.8348895791660224,
+      0.07240476852746376
+     ],
+     "kernel_arcmin": 0.85,
+     "noise": "noiseless",
+     "smhm": "posterior",
+     "n_src": 1948,
+     "file": "mock_summary_sm0.85.json"
+    },
+    {
+     "A": [
+      0.9344793006339814,
+      0.08073513825335221
+     ],
+     "kernel_arcmin": 1.3,
+     "noise": "noiseless",
+     "smhm": "posterior",
+     "n_src": 1948,
+     "file": "mock_summary_sm1.30.json"
+    },
+    {
+     "A": [
+      0.44202969551325844,
+      0.08176324216856963
+     ],
+     "kernel_arcmin": 1.3,
+     "noise": "fiducial",
+     "smhm": "posterior",
+     "n_src": 1951,
+     "file": "mock_summary_sm1.30_noisy.json"
+    }
+   ],
+   "note": "lambda and A_mock are evaluated at DIFFERENT kernels for a principled reason, now demonstrable with the noisy 1.30' run. Attenuation of a weighted slope depends only on the PREDICTOR: with pred_noisy = pred_clean + eps, Cov(truth, pred) is unchanged and lambda = Var(clean) / [Var(clean) + Var(eps)] -- independent of the truth's resolution but NOT of the predictor's smoothing. The real analysis uses an UNSMOOTHED point prediction, so the applicable attenuation is the zero-kernel value. A_mock instead asks whether the pipeline recovers the correct amplitude against the mock's map-resolution truth, which requires matching the kernel -- an artifact of the simulation absent from real data, where both the prediction and the magnification are point quantities. Hence lambda at 0.00' (0.68) and A_mock at 1.30' (0.93). The matched-rung lambda (0.47) is reported because the referee asked for it: smoothing the predictor degrades its noise properties, since per-galaxy mass and photo-z errors do not average down as fast as the small-scale signal sharpens. It is a diagnostic of the smoothed predictor, not the correction applicable to this analysis.",
+   "noiseless_ladder_A_mock": {
+    "0.00": [
+     0.44804533074844566,
+     0.03743085107240354
     ],
-    "_sm0.25": [
+    "0.25": [
      0.5682049602551138,
      0.04297583978924744
     ],
-    "_sm0.50": [
+    "0.50": [
      0.7051437063367224,
      0.05254419289307274
     ],
-    "_sm0.85": [
+    "0.85": [
      0.8348895791660224,
      0.07240476852746376
     ],
-    "_sm1.30": [
+    "1.30": [
      0.9344793006339814,
      0.08073513825335221
     ]
    },
-   "note": "lambda_mock is the NOISE attenuation at fixed resolution (fiducial / noiseless); A_mock is the ABSOLUTE closure once the map-resolution kernel is matched. They are orthogonal, not sequential: the de-attenuated amplitude is not divided by A_mock.",
-   "lambda_mock": [
+   "lambda_at_kernel_0.00": [
     0.6841063688282305,
     0.09079045385599403
    ],
-   "A_fiducial": [
-    0.30651066428876267,
-    0.031607228235201755
+   "lambda_at_kernel_0.00_inputs": {
+    "noisy": [
+     0.30651066428876267,
+     0.031607228235201755
+    ],
+    "noiseless": [
+     0.44804533074844566,
+     0.03743085107240354
+    ]
+   },
+   "lambda_at_kernel_1.30": [
+    0.47302245776163365,
+    0.09656958177677158
    ],
-   "A_noiseless": [
-    0.44804533074844566,
-    0.03743085107240354
+   "lambda_at_kernel_1.30_inputs": {
+    "noisy": [
+     0.44202969551325844,
+     0.08176324216856963
+    ],
+    "noiseless": [
+     0.9344793006339814,
+     0.08073513825335221
+    ]
+   },
+   "A_deattenuated_using_lambda_at_kernel_1.30": [
+    1.7415663600799496,
+    0.51357144950832
+   ],
+   "A_deattenuated_using_lambda_at_kernel_0.00": [
+    1.2041986999931653,
+    0.3019981338364318
    ]
+  },
+  "R2_R3_budget": {
+   "components_at_A_0.79": {
+    "halo_chain": 0.1,
+    "cluster_mass": 0.06,
+    "w1_fallback": 0.03,
+    "mstar_calibration": 0.03,
+    "photoz": 0.02
+   },
+   "quadrature_at_A_0.79": 0.126,
+   "fractional": 0.1595,
+   "rescaled_to_A_latent": 0.187,
+   "dust_sigma": 0.195,
+   "total_on_A_latent": 0.27,
+   "note": "multiplicative budget rescaled from A = 0.79 to A_latent = 1.17, then the measured dust uncertainty added in quadrature"
   }
  },
  "cross_pipeline_corr": {
