@@ -1,0 +1,192 @@
+{
+  "S3_dust": {
+    "note": "dust correlated with the foreground halos would give d<c>/dkappa > 0; the residual dimming after the Tripp colour correction is (R_B - beta) dc. Fits are inverse-variance weighted by the released SALT parameter errors, matching the w = 1/sigma convention used for the slope fits. CRITICAL: c and x1 are de-meaned within (compilation, source-redshift bin) exactly as the Hubble residuals are. Without this the regression measures the redshift-dependent SELECTION on light-curve parameters -- kappa_ext grows with z through the lensing efficiency -- and returns spurious slopes that disagree in sign between compilations.",
+    "DES": {
+      "n": 1450,
+      "dc_dkappa": [
+        0.5701241171051024,
+        0.36985996677459737
+      ],
+      "dx1_dkappa": [
+        10.775515508286956,
+        6.546510759902776
+      ]
+    },
+    "Union3": {
+      "n": 1213,
+      "dc_dkappa": [
+        -0.11081772647851248,
+        0.38346778059881603
+      ],
+      "dx1_dkappa": [
+        -16.526653774178346,
+        7.512511990382193
+      ]
+    },
+    "PantheonP": {
+      "n": 901,
+      "dc_dkappa": [
+        0.28650353157485137,
+        0.4956537195434863
+      ],
+      "dx1_dkappa": [
+        -19.63727923614203,
+        8.846770352542723
+      ]
+    },
+    "joint": {
+      "n": 2920,
+      "dc_dkappa": [
+        0.31888561520012565,
+        0.2768543785106026
+      ],
+      "implied_delta_A": [
+        0.22436478112120933,
+        0.19479201656053663
+      ],
+      "bound_delta_A_95": 0.6139488142422826,
+      "R_B": 4.1,
+      "beta": 2.5721733792660944
+    }
+  },
+  "S4_zbins": {
+    "note": "hr is de-meaned within Delta z_s = 0.05 bins upstream; these bins are far wider, so the comparison is meaningful",
+    "z_0.0_0.35": {
+      "n": 1229,
+      "slope": [
+        -2.2537346324449836,
+        0.8998224578103285
+      ],
+      "A": [
+        1.037883153646447,
+        0.4143835555390653
+      ]
+    },
+    "z_0.35_0.65": {
+      "n": 1181,
+      "slope": [
+        -1.1573336791696953,
+        0.6121594631156263
+      ],
+      "A": [
+        0.5329718554552189,
+        0.28190985086105597
+      ]
+    },
+    "z_0.65_2.0": {
+      "n": 510,
+      "slope": [
+        -2.3751852124949715,
+        0.5805951977467559
+      ],
+      "A": [
+        1.0938132126781634,
+        0.2673739694791221
+      ]
+    },
+    "half_low": {
+      "n": 1460,
+      "z_split": 0.403605,
+      "A": [
+        1.1408773221395507,
+        0.3776527105065697
+      ]
+    },
+    "half_high": {
+      "n": 1460,
+      "z_split": 0.403605,
+      "A": [
+        0.7603033945131187,
+        0.1958026113091756
+      ]
+    },
+    "flatness": {
+      "n_bins": 3,
+      "A_weighted_mean": 0.8659146483091629,
+      "chi2": 2.2935610568648084,
+      "dof": 2,
+      "p_value": 0.3176578151873711,
+      "note": "consistency of A across source-redshift bins; A is flat in z_s by construction because the prediction carries the full Sigma_crit efficiency, whereas selection, standardization drift and intrinsic-scatter mismodelling are not"
+    }
+  },
+  "S5_magbias": {
+    "n_all": 2920,
+    "n_bright": 1915,
+    "A_all": [
+      0.823840383465586,
+      0.17791486421805258
+    ],
+    "A_bright_only": [
+      0.9945756758682665,
+      0.18303169213079903
+    ],
+    "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell"
+  },
+  "S7b_clipped": {
+    "n_clipped_total": 14,
+    "n_clipped_with_kappa": 7,
+    "mean_kappa_clipped": 0.0005119533945572001,
+    "mean_kappa_field": 0.00034089623111339175,
+    "std_kappa_field": 0.007588557285150476,
+    "note": "the 3.5-sigma clip is applied in the Union3 re-standardization only; DES-SN5YR and Pantheon+ ship standardized distances and receive no clip"
+  },
+  "S8_union3_standardization": {
+    "alpha": 0.12158491898545198,
+    "beta": 2.5721733792660944,
+    "M": -19.046719597590275,
+    "gamma_mass_step": -0.01689969505131343,
+    "n_used": 1373,
+    "hd_rms_mag": 0.1993471019778016,
+    "hd_nmad_mag": 0.15052071133267675,
+    "sigma_int_range": [
+      0.01,
+      0.301
+    ],
+    "n_clipped": 14
+  },
+  "P4_overlap": {
+    "n_rows": 3564,
+    "n_unique": 2920,
+    "n_pair_edges": 747,
+    "n_merges": 644,
+    "n_triple_overlap": 103,
+    "note": "rows - merges = unique; the excess of pair edges over merges counts supernovae present in all three compilations (each closes a triangle)"
+  },
+  "S1_mock": {
+    "smoothing_ladder_A_mock_kappa": {
+      "_sm0.00": [
+        0.30651066428876267,
+        0.031607228235201755
+      ],
+      "_sm0.25": [
+        0.5682049602551138,
+        0.04297583978924744
+      ],
+      "_sm0.50": [
+        0.7051437063367224,
+        0.05254419289307274
+      ],
+      "_sm0.85": [
+        0.8348895791660224,
+        0.07240476852746376
+      ],
+      "_sm1.30": [
+        0.9344793006339814,
+        0.08073513825335221
+      ]
+    },
+    "note": "lambda_mock is the NOISE attenuation at fixed resolution (fiducial / noiseless); A_mock is the ABSOLUTE closure once the map-resolution kernel is matched. They are orthogonal, not sequential: the de-attenuated amplitude is not divided by A_mock.",
+    "lambda_mock": [
+      0.6841063688282305,
+      0.09079045385599403
+    ],
+    "A_fiducial": [
+      0.30651066428876267,
+      0.031607228235201755
+    ],
+    "A_noiseless": [
+      0.44804533074844566,
+      0.03743085107240354
+    ]
+  }
+}
