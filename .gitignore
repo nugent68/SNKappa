@@ -90,3 +90,9 @@ output/nir_video/*
 !output/referee/
 output/referee/*
 !output/referee/*.json
+
+# referee correspondence is confidential: reports, response letters,
+# and editor exchanges stay laptop-local (notes/), never tracked
+ref_report*
+referee_response*
+referee_report*
