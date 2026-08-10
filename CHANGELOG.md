@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-08-09 — Referee round 4 (accept)
+
+N1–N5 resolved; the referee withdrew N1 after verifying the
+decomposition. Three sentence-level edits, no new analysis, no changed
+results.
+- **Summary significance conventions**: the per-compilation range was
+  Gaussian while the joint value was the permutation one. Both are now
+  labelled, matching §§5.1–5.3: permutation 2.5–3.6σ, Gaussian
+  3.4–4.0σ (DES 3.6/4.1, Union3 2.51/3.4, Pantheon+ 2.95/3.9).
+- **Completeness test quantified**: §6 now compares against the
+  matched-size control rather than the (mostly shared) full sample —
+  shift +0.097 ± 0.103, bounding selection-induced contributions at
+  |ΔA| < 0.20 (95%). The referee independently reproduced the control
+  width: σ_full √(1/f − 1) = 0.178 × 0.577 = 0.103.
+- **§5.5 ordering**: the multiplicative rescaling now closes before
+  the dust term is introduced, and the dust term is stated to be
+  additive (from dc/dκ, independent of A) and therefore not rescaled.
+- Layout confirmed in the compiled PDF: Table 1 portrait on p. 6,
+  p. 7 no longer blank, 12 pages rather than 13.
+
 ## 2026-08-09 — Referee round 3 (accept subject to N1–N5)
 
 Third report accepts R1–R7 and confines its objections to the
