@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-08-09 — Union3 sample accounting (post-acceptance clarification)
+
+Found while answering "did we exclude some of the higher redshift
+SNe Ia". The §2.2 sentence let a reader compute 1380 − 15 − 14 = 1351
+against the 1213 used; the ~138 difference was unstated and is almost
+entirely low-z attrition. Now spelled out as a chain: 1380 − 6 (above
+the z_s = 1.58 Σ_crit grid limit) − 73 (isolated SNe below z = 0.2,
+`build_regions` z_min_singleton) = 1301 − 69 (coverage / random-annulus
+gates) = 1232 − 12 See-Change − 7 clipped = 1213. Excluded objects have
+median z = 0.20 with only two above z = 1.
+
+For the record, the high-redshift cuts are small: Union3 z < 1.58
+(6 SNe, at 1.61–2.26), Pantheon+ SNAP z > 0.9 folded into
+cluster_targeted (6 SNe, 1.01–1.42) plus 5 above 1.58, and DES
+z_HD < 1.15, which removes nothing (highest retained 1.144).
+No results change.
+
 ## 2026-08-09 — Referee round 4 (accept)
 
 N1–N5 resolved; the referee withdrew N1 after verifying the
