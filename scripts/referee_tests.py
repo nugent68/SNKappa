@@ -312,6 +312,61 @@ def s4_zbins(rep):
 
 
 # ------------------------------------------------------------------ S5
+def _wls(x, y, sig):
+    """Weighted least squares with an intercept, and its sufficient
+    statistics -- enough to decompose a pooled fit into subsets."""
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    w = 1.0 / np.asarray(sig, float) ** 2
+    W = w.sum()
+    xb = float((w * x).sum() / W)
+    yb = float((w * y).sum() / W)
+    sxx = float((w * (x - xb) ** 2).sum())
+    sxy = float((w * (x - xb) * (y - yb)).sum())
+    b = sxy / sxx
+    resid = y - (yb + b * (x - xb))
+    chi2 = float((w * resid ** 2).sum())
+    return {"b": float(b), "W": float(W), "xbar": xb, "ybar": yb,
+            "Sxx": sxx, "Sxy": sxy, "n": int(x.size),
+            "sigma_b_cov": float(np.sqrt(1.0 / sxx)),
+            "chi2_per_dof": chi2 / (x.size - 2)}
+
+
+def _pooled_decomposition(fa, fb, ff):
+    """Exact identity for a weighted fit with a refitted intercept:
+
+        Sxx_full = Sxx_1 + Sxx_2 + C (dxbar)^2
+        Sxy_full = Sxy_1 + Sxy_2 + C (dxbar)(dybar),  C = W1 W2 / W
+
+    so the pooled slope is the leverage-weighted sum of the two subset
+    slopes PLUS a between-centroid term. The subsets therefore do not
+    combine by inverse-variance addition; the referee's check omits
+    the third term, which is what the arithmetic residual is.
+    """
+    C = fb["W"] * ff["W"] / fa["W"]
+    dx = fb["xbar"] - ff["xbar"]
+    dy = fb["ybar"] - ff["ybar"]
+    sxx = fb["Sxx"] + ff["Sxx"] + C * dx * dx
+    sxy = fb["Sxy"] + ff["Sxy"] + C * dx * dy
+    b_between = (dy / dx) if dx else float("nan")
+    return {
+        "Sxx_direct": fa["Sxx"], "Sxx_reconstructed": sxx,
+        "Sxy_direct": fa["Sxy"], "Sxy_reconstructed": sxy,
+        "A_direct": fa["b"] / SLOPE_TH,
+        "A_reconstructed": (sxy / sxx) / SLOPE_TH,
+        "leverage_share_bright": fb["Sxx"] / sxx,
+        "leverage_share_faint": ff["Sxx"] / sxx,
+        "leverage_share_between": C * dx * dx / sxx,
+        "A_between_centroid": b_between / SLOPE_TH,
+        "delta_xbar": dx, "delta_ybar": dy,
+        "note": ("A_full = w_b A_bright + w_f A_faint + w_c A_between, "
+                 "exact for a weighted fit with a refitted intercept. "
+                 "The between-centroid term is small in leverage but "
+                 "large in amplitude because the magnitude cut "
+                 "separates the two groups strongly in mean residual "
+                 "and barely at all in mean kappa")}
+
+
 def s5_magbias(rep, kap, salt):
     """Refit excluding SNe within 0.5 mag of each sample's faint edge."""
     mb = []
@@ -347,17 +402,136 @@ def s5_magbias(rep, kap, salt):
            "A_bright_only": [b / SLOPE_TH, e / abs(SLOPE_TH)],
            "cut": ("drop SNe within 0.5 mag of the 95th-percentile mB "
                    "faint envelope of their (compilation, dz=0.15) cell"),
-           "note": ("the excluded faint subset is reported explicitly: a "
-                    "selection-induced spurious signal would INFLATE the "
-                    "full-sample amplitude, whereas the amplitude rises "
-                    "when the faint end is removed. A lower A at the "
-                    "faint end is expected benignly, since photo-z "
-                    "quality and prediction noise both degrade there and "
-                    "attenuate the weighted slope more strongly.")}
+           "error_convention": ("all quoted errors are nonparametric "
+                                "bootstrap (2000 pair resamples), NOT "
+                                "fit covariance; the two differ here "
+                                "because MUERR overestimates the "
+                                "residual scatter (chi2/dof < 1), so "
+                                "the subsets do not combine by "
+                                "inverse-variance addition of the "
+                                "quoted errors"),
+           "note": ("the amplitude rises when the faint end is removed, "
+                    "opposite to the direction a selection-induced "
+                    "spurious signal requires. The excluded faint "
+                    "subset is reported for completeness only: the cut "
+                    "is made on apparent magnitude, which at fixed "
+                    "redshift is monotonic in the Hubble residual, so "
+                    "it conditions on the regression's own response "
+                    "and biases BOTH subset slopes toward zero. It "
+                    "cannot be read as a physical amplitude. The bias "
+                    "works against the observed shift, so the "
+                    "direction argument is conservative. See "
+                    "S5b_zcomplete for the same test cut on redshift "
+                    "alone.")}
     if len(f) > 50:
         bf, ef = bootstrap_slope(f.kappa_ext.to_numpy(), f.hr.to_numpy(),
                                  f.MUERR.to_numpy(), RNG)
         out["A_faint_only"] = [bf / SLOPE_TH, ef / abs(SLOPE_TH)]
+        fa = _wls(r.kappa_ext, r.hr, r.MUERR)
+        fb = _wls(s.kappa_ext, s.hr, s.MUERR)
+        ff = _wls(f.kappa_ext, f.hr, f.MUERR)
+        out["sigma_A_fit_cov"] = {
+            "all": fa["sigma_b_cov"] / abs(SLOPE_TH),
+            "bright": fb["sigma_b_cov"] / abs(SLOPE_TH),
+            "faint": ff["sigma_b_cov"] / abs(SLOPE_TH)}
+        out["chi2_per_dof"] = {"all": fa["chi2_per_dof"],
+                               "bright": fb["chi2_per_dof"],
+                               "faint": ff["chi2_per_dof"]}
+        iv_all = 1.0 / (fa["sigma_b_cov"]) ** 2
+        iv_br = 1.0 / (fb["sigma_b_cov"]) ** 2
+        out["faint_weight_share_from_fit_cov"] = (iv_all - iv_br) / iv_all
+        out["decomposition"] = _pooled_decomposition(fa, fb, ff)
+    return out
+
+
+def s5b_zcomplete(rep, kap, salt, dz=0.1, f_max=0.05, edge=0.5):
+    """Magnification-bias test cut on redshift alone (referee N2 iii).
+
+    S5 conditions on apparent magnitude, hence on the regression's own
+    response. This variant instead finds, for each compilation, the
+    redshift below which the sample is effectively magnitude-complete
+    -- fewer than f_max of supernovae per dz cell lie within `edge` mag
+    of that compilation's faint envelope -- and refits below it. A
+    supernova's inclusion depends only on its survey and its redshift,
+    never on its brightness or its residual, so no truncation bias is
+    induced. A random subsample of matched size is the control.
+    """
+    mb = []
+    for comp, k in kap.items():
+        if comp not in salt:
+            continue
+        m = k[["CID"]].merge(salt[comp][["CID", "mB"]], on="CID")
+        m["compilation"] = comp
+        mb.append(m)
+    if not mb:
+        return {"error": "no mB available"}
+    mb = pd.concat(mb, ignore_index=True).drop_duplicates("CID")
+    rep = rep.copy()
+    rep["CID"] = rep.CID.astype(str)
+    r = rep.merge(mb[["CID", "mB"]], on="CID", how="left")
+
+    zc, frac = {}, {}
+    for comp, g in r.groupby("compilation"):
+        mlim = np.nanpercentile(g.mB, 95)
+        z, started = 0.0, False
+        rows = []
+        for lo in np.arange(0.0, 2.0, dz):
+            cell = g[(g.zHD >= lo) & (g.zHD < lo + dz)]
+            if len(cell) < 10:
+                if started:
+                    break
+                continue
+            started = True
+            ft = float(np.mean(cell.mB > mlim - edge))
+            rows.append([round(float(lo), 2), int(len(cell)), ft])
+            if ft < f_max:
+                z = round(float(lo) + dz, 2)
+            else:
+                break
+        zc[comp] = z
+        frac[comp] = rows
+    keep = np.array([row.zHD < zc[row.compilation]
+                     for row in r.itertuples()], bool)
+    sub, exc = r[keep], r[~keep]
+    b, e = bootstrap_slope(sub.kappa_ext.to_numpy(), sub.hr.to_numpy(),
+                           sub.MUERR.to_numpy(),
+                           np.random.default_rng(20130901))
+    b0, e0 = bootstrap_slope(r.kappa_ext.to_numpy(), r.hr.to_numpy(),
+                             r.MUERR.to_numpy(),
+                             np.random.default_rng(20130901))
+    rng = np.random.default_rng(7)
+    ctrl = []
+    for _ in range(500):
+        d = r.iloc[rng.choice(len(r), len(sub), replace=False)]
+        ctrl.append(np.polyfit(d.kappa_ext.to_numpy(), d.hr.to_numpy(),
+                               1, w=1.0 / d.MUERR.to_numpy())[0] / SLOPE_TH)
+    ctrl = np.asarray(ctrl)
+    out = {"z_complete": zc,
+           "truncated_fraction_by_cell": frac,
+           "n_all": int(len(r)), "n_kept": int(len(sub)),
+           "n_by_compilation": {k: int(v) for k, v in
+                                sub.compilation.value_counts().items()},
+           "A_all": [b0 / SLOPE_TH, e0 / abs(SLOPE_TH)],
+           "A_zcomplete": [b / SLOPE_TH, e / abs(SLOPE_TH)],
+           "random_control_same_N": [float(ctrl.mean()), float(ctrl.std())],
+           "kappa_std_all": float(r.kappa_ext.std()),
+           "kappa_std_kept": float(sub.kappa_ext.std()),
+           "cut": (f"keep z < z_complete(compilation), where z_complete "
+                   f"is the top of the highest dz={dz} cell in which "
+                   f"fewer than {f_max:.0%} of that compilation's SNe "
+                   f"lie within {edge} mag of its 95th-percentile mB "
+                   f"faint envelope"),
+           "note": ("the cut is a function of (compilation, z) only, "
+                    "so unlike S5 it conditions on nothing the "
+                    "regression uses as a response; the error grows "
+                    "because the excised high-z end carries the "
+                    "largest kappa")}
+    if len(exc) > 50:
+        be, ee = bootstrap_slope(exc.kappa_ext.to_numpy(),
+                                 exc.hr.to_numpy(), exc.MUERR.to_numpy(),
+                                 np.random.default_rng(20130901))
+        out["A_excluded"] = [be / SLOPE_TH, ee / abs(SLOPE_TH)]
+        out["n_excluded"] = int(len(exc))
     return out
 
 
@@ -540,6 +714,7 @@ def main():
         "S3_dust": s3_dust(kap, salt, beta, rep),
         "S4_zbins": s4_zbins(rep),
         "S5_magbias": s5_magbias(rep, kap, salt),
+        "S5b_zcomplete": s5b_zcomplete(rep, kap, salt),
         "S7b_clipped": s7b_clipped(),
         "S8_union3_standardization": s8_union3(),
         "P4_overlap": {
@@ -571,6 +746,20 @@ def main():
         print(f"S5 A all {m['A_all'][0]:.2f}+-{m['A_all'][1]:.2f} -> "
               f"bright-only {m['A_bright_only'][0]:.2f}+-"
               f"{m['A_bright_only'][1]:.2f} (N {m['n_all']}->{m['n_bright']})")
+    if "decomposition" in m:
+        d = m["decomposition"]
+        print(f"S5 decomposition: A direct {d['A_direct']:.4f} = "
+              f"reconstructed {d['A_reconstructed']:.4f}  "
+              f"(shares {d['leverage_share_bright']:.3f}/"
+              f"{d['leverage_share_faint']:.3f}/"
+              f"{d['leverage_share_between']:.4f}); faint weight share "
+              f"from fit cov = {m['faint_weight_share_from_fit_cov']:.3f}")
+    zc = res["S5b_zcomplete"]
+    if "A_zcomplete" in zc:
+        print(f"S5b z<{zc['z_complete']} A = {zc['A_zcomplete'][0]:.3f}+-"
+              f"{zc['A_zcomplete'][1]:.3f} (N={zc['n_kept']}), random "
+              f"control {zc['random_control_same_N'][0]:.3f}+-"
+              f"{zc['random_control_same_N'][1]:.3f}")
     c = res["S7b_clipped"]
     print(f"S7b clipped <kappa> = {c['mean_kappa_clipped']} vs field "
           f"{c['mean_kappa_field']:.5f} +- {c['std_kappa_field']:.5f}")

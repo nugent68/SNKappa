@@ -123,11 +123,161 @@
       0.18303169213079903
     ],
     "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell",
-    "note": "the excluded faint subset is reported explicitly: a selection-induced spurious signal would INFLATE the full-sample amplitude, whereas the amplitude rises when the faint end is removed. A lower A at the faint end is expected benignly, since photo-z quality and prediction noise both degrade there and attenuate the weighted slope more strongly.",
+    "error_convention": "all quoted errors are nonparametric bootstrap (2000 pair resamples), NOT fit covariance; the two differ here because MUERR overestimates the residual scatter (chi2/dof < 1), so the subsets do not combine by inverse-variance addition of the quoted errors",
+    "note": "the amplitude rises when the faint end is removed, opposite to the direction a selection-induced spurious signal requires. The excluded faint subset is reported for completeness only: the cut is made on apparent magnitude, which at fixed redshift is monotonic in the Hubble residual, so it conditions on the regression's own response and biases BOTH subset slopes toward zero. It cannot be read as a physical amplitude. The bias works against the observed shift, so the direction argument is conservative. See S5b_zcomplete for the same test cut on redshift alone.",
     "A_faint_only": [
       -0.19660901667148367,
       0.3024112562416735
-    ]
+    ],
+    "sigma_A_fit_cov": {
+      "all": 0.17360611293328876,
+      "bright": 0.19963461883529368,
+      "faint": 0.3530647165613711
+    },
+    "chi2_per_dof": {
+      "all": 0.8411169117658066,
+      "bright": 0.7398233604268353,
+      "faint": 0.7960453905347258
+    },
+    "faint_weight_share_from_fit_cov": 0.24376231274268265,
+    "decomposition": {
+      "Sxx_direct": 7.0365753432077565,
+      "Sxx_reconstructed": 7.036575343207757,
+      "Sxy_direct": -12.588057975948509,
+      "Sxy_reconstructed": -12.588057975948507,
+      "A_direct": 0.8238403834655864,
+      "A_reconstructed": 0.8238403834655862,
+      "leverage_share_bright": 0.7562376872573172,
+      "leverage_share_faint": 0.24178056566668593,
+      "leverage_share_between": 0.001981747075996942,
+      "A_between_centroid": 60.169642864542446,
+      "delta_xbar": 0.0008152397983506761,
+      "delta_ybar": -0.10651655755301247,
+      "note": "A_full = w_b A_bright + w_f A_faint + w_c A_between, exact for a weighted fit with a refitted intercept. The between-centroid term is small in leverage but large in amplitude because the magnitude cut separates the two groups strongly in mean residual and barely at all in mean kappa"
+    }
+  },
+  "S5b_zcomplete": {
+    "z_complete": {
+      "DES": 0.6,
+      "PantheonP": 0.4,
+      "Union3": 0.6
+    },
+    "truncated_fraction_by_cell": {
+      "DES": [
+        [
+          0.1,
+          27,
+          0.0
+        ],
+        [
+          0.2,
+          125,
+          0.0
+        ],
+        [
+          0.3,
+          216,
+          0.0
+        ],
+        [
+          0.4,
+          242,
+          0.0
+        ],
+        [
+          0.5,
+          280,
+          0.0035714285714285713
+        ],
+        [
+          0.6,
+          266,
+          0.12781954887218044
+        ]
+      ],
+      "PantheonP": [
+        [
+          0.1,
+          162,
+          0.0
+        ],
+        [
+          0.2,
+          157,
+          0.0
+        ],
+        [
+          0.3,
+          62,
+          0.016129032258064516
+        ],
+        [
+          0.4,
+          14,
+          0.5714285714285714
+        ]
+      ],
+      "Union3": [
+        [
+          0.1,
+          157,
+          0.0
+        ],
+        [
+          0.2,
+          306,
+          0.0
+        ],
+        [
+          0.3,
+          232,
+          0.0
+        ],
+        [
+          0.4,
+          132,
+          0.007575757575757576
+        ],
+        [
+          0.5,
+          93,
+          0.03225806451612903
+        ],
+        [
+          0.6,
+          74,
+          0.3108108108108108
+        ]
+      ]
+    },
+    "n_all": 2920,
+    "n_kept": 2191,
+    "n_by_compilation": {
+      "Union3": 920,
+      "DES": 890,
+      "PantheonP": 381
+    },
+    "A_all": [
+      0.823840383465586,
+      0.1755215689592723
+    ],
+    "A_zcomplete": [
+      0.9240276525001486,
+      0.24476157744253998
+    ],
+    "random_control_same_N": [
+      0.8269569140408771,
+      0.10290074472515755
+    ],
+    "kappa_std_all": 0.008382650720345636,
+    "kappa_std_kept": 0.006199681580095353,
+    "cut": "keep z < z_complete(compilation), where z_complete is the top of the highest dz=0.1 cell in which fewer than 5% of that compilation's SNe lie within 0.5 mag of its 95th-percentile mB faint envelope",
+    "note": "the cut is a function of (compilation, z) only, so unlike S5 it conditions on nothing the regression uses as a response; the error grows because the excised high-z end carries the largest kappa",
+    "A_excluded": [
+      0.7413347271036103,
+      0.2511068859209798
+    ],
+    "n_excluded": 729
   },
   "S7b_clipped": {
     "n_clipped_total": 14,

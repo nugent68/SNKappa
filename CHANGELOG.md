@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-08-09 — Referee round 3 (accept subject to N1–N5)
+
+Third report accepts R1–R7 and confines its objections to the
+faint-envelope paragraph of §6. No result changes.
+- **N1 — the decomposition closes; no bug.** The referee's two routes
+  omitted, respectively, the between-centroid term of a pooled
+  weighted fit and our error convention. `s5_magbias` now stores the
+  exact identity A_all = w_b A_bright + w_f A_faint + w_c A_between,
+  which reproduces 0.8238 to four digits with w = 0.756/0.242/0.0020
+  and A_between = 60 (the cut separates the groups by 0.107 mag in
+  mean residual but 8×10⁻⁴ in mean κ). Our quoted errors are
+  nonparametric bootstrap, not fit covariance; with fit covariance
+  σ_A = 0.174 (all), 0.200 (bright) and the faint subset's
+  inverse-variance share, 24%, equals its leverage share 0.242.
+- **N2 — A_faint reinterpreted, and a new test.** The 0.5 mag cut
+  conditions on apparent magnitude, hence on the regression's own
+  response, so both subset slopes are biased toward zero; the
+  attenuation reading is withdrawn and A_faint is quoted for
+  completeness only. New `s5b_zcomplete`: cut on redshift alone
+  (z < 0.6 DES/Union3, z < 0.4 Pantheon+, from where <5% of a
+  compilation lies within 0.5 mag of its faint envelope) gives
+  **A = 0.924 ± 0.245 on 2191 sight lines**, against 0.827 ± 0.103 for
+  random subsamples of matched size.
+- **N3**: Table 2's summary sentence corrected — the two terms act in
+  opposite directions and their net central effect (1.17+0.22−0.10 =
+  1.29) *increases* the excess over unity.
+- **N4**: root cause found. aastex701 auto-rotates any deluxetable
+  measuring wider than 516 pt (cls l.11357) — nothing in our source
+  requested landscape. Table 1's natural width is now 488.9 pt at
+  \footnotesize, and `\centerwidetable` suppresses the rotation
+  unconditionally. The blank p. 7 was the sidewaystable* float
+  disrupting the queue and should go with it.
+- **N5**: systematic components quoted unrounded (0.187 ⊕ 0.195 =
+  0.270, not 0.19 ⊕ 0.20 = 0.28); ~50% halo-mass bound labelled as
+  stat-only, 55–60% with systematics; λ_mock footprint caveat added.
+
 ## 2026-08-09 — Referee round 2 (accept subject to R1–R7)
 
 Second report recommends acceptance with no further referee round. All
