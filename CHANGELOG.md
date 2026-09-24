@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-09-24 — Editor pass on the accepted manuscript
+
+Language, length and references; no new analysis, no changed results.
+Overleaf commit `5c82334`. 8.8k → 6.4k words, 12 → 10 pages.
+- **Cut** (superseded paths): the faint-envelope cut, its faint subset
+  and the decomposition footnote (the redshift-completeness test and
+  z-flatness remain); the kernel ladder and the matched-kernel
+  λ = 0.47; Appendix A (now one sentence: floored stacked GLS
+  −1.89 ± 0.37 vs −1.79 ± 0.38); the naive-SMHM-inversion failure; the
+  shear-mean detail. The bias, caveat and earlier-work paragraphs were
+  merged, and the budget rescaling is now stated once (§5.5).
+- **Logic**: the z-bin amplitudes are no longer compared with unity,
+  since they are attenuated weighted fits. The weighted A is "biased
+  low", not a "lower bound". The Table 2 diffuse row cites the 2σ mock
+  bound, A_mock < 1.09. **Prospector**: `fb_compare.json` gives
+  FB − Prospector = −0.25 on 31 healthy fits, so our masses are about
+  0.44 below Prospector. Table 1 (viii) had said 0.06–0.25 and now
+  reads 0.06–0.19 (0.44 vs Prospector). Table 1 (iii) now points to
+  the SN 2025wny work, where the blank-field test was done, not §3.4.
+  The Summary says "two" mass substitutions, and the DESI DR2 "nudge"
+  clause is removed.
+- **Added** from the Linder reply: exact vs linear −3.5% in A (2.1%
+  from κ², a third-moment effect, and 1.4% from shear); the empty-beam
+  check (Linder 2008; no sight line violates it); the free intercept
+  +0.003 ± 0.003 mag.
+- **References**: Ménard & Dalal (2005) found *no* correlation for the
+  Riess et al. (2004) sample, not a magnification of SDSS SNe. The KiDS
+  entry had DR5 authors but the DOI of the redshift-calibration paper,
+  and is now Wright et al. 2024, A&A 686, A170. DESI DR2 → PhRvD 112,
+  083515. 22 entries added. All 69 are cited.
+- **Open**: none of the six arXiv'd SN 2025wny focus-issue papers
+  (2608.28413/15/16/27/30, 2609.18912) contains the environment/κ_ext
+  analysis that Goobar et al. 2026 is cited for; that entry is
+  unchanged.
+
 ## 2026-08-09 — Union3 sample accounting (post-acceptance clarification)
 
 Found while answering "did we exclude some of the higher redshift
