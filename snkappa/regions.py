@@ -85,3 +85,21 @@ def build_regions(ra, dec, z, link_deg=0.5, min_n=2, z_min_singleton=0.2):
             "z_max": float(z[m].max()),
             "process": bool(n >= min_n or z[m].max() >= z_min_singleton)})
     return labels, pd.DataFrame(rows)
+
+
+def assign_regions(ra, dec, regions, tol_arcsec=2.0):
+    """Region id for each sight line given a fixed region table (the
+    output of build_regions): the nearest centre among the regions whose
+    radius contains it, -1 if none does. Applied to the sight lines a
+    table was built from, this returns their friends-of-friends labels."""
+    R = regions.ra.to_numpy(); D = regions.dec.to_numpy()
+    rad = regions.radius_deg.to_numpy() + tol_arcsec / 3600.0
+    ids = regions.region.to_numpy()
+    out = np.full(len(ra), -1, dtype=int)
+    for i, (a, d) in enumerate(zip(np.asarray(ra, float),
+                                   np.asarray(dec, float))):
+        sep = angular_sep_arcsec(a, d, R, D) / 3600.0
+        ok = np.flatnonzero(sep <= rad)
+        if ok.size:
+            out[i] = ids[ok[np.argmin(sep[ok])]]
+    return out

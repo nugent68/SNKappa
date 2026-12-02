@@ -38,7 +38,8 @@ import sys
 HERE = Path(__file__).parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from snkappa.fitting import bootstrap_slope  # noqa: E402
+from snkappa.fitting import (bootstrap_slope, fe_coeffs,  # noqa: E402
+                             permutation_slopes, weighted_slope)
 
 CSV = ROOT / "output/des_full/des_all_kappa.csv"
 FIGDIR = ROOT / "output/figs"
@@ -58,13 +59,16 @@ rng = np.random.default_rng(1234)
 good = r[r.PROBIA > 0.9].reset_index(drop=True)
 
 
+# Every fit carries a free intercept per source-redshift bin (cells=zbin):
+# hr is de-meaned in those bins upstream, so kappa is projected the same way.
 def wslope(d, n_boot=4000):
     return bootstrap_slope(d.kappa_ext.to_numpy(), d.hr.to_numpy(),
-                           d.MUERR.to_numpy(), rng, n_boot=n_boot)
+                           d.MUERR.to_numpy(), rng, n_boot=n_boot,
+                           cells=d.zbin.to_numpy())
 
 
-def slope_only(x, y, sig):
-    return float(np.polyfit(x, y, 1, w=1.0 / sig)[0])
+def slope_only(x, y, sig, cells):
+    return weighted_slope(x, y, sig, cells=cells)[0]
 
 
 stats = {}
@@ -80,7 +84,8 @@ stats["spearman"] = [rho_s, p_s]
 if "dmu_pred" in good:
     b_x, e_x = bootstrap_slope(good.dmu_pred.to_numpy(),
                                good.hr.to_numpy(),
-                               good.MUERR.to_numpy(), rng)
+                               good.MUERR.to_numpy(), rng,
+                               cells=good.zbin.to_numpy())
     stats["slope_dmu_exact"] = [b_x, e_x]
     stats["mean_gamma"] = float(good.gamma.mean())
 
@@ -92,13 +97,7 @@ zbin = good.zbin.to_numpy()
 # the z-score lands near that floor so the quoted sigma is resolved
 import os
 n_perm = int(os.environ.get("N_PERM", 10000))
-perm = np.empty(n_perm)
-idx_by_bin = [np.flatnonzero(zbin == zb) for zb in np.unique(zbin)]
-yp = y.copy()
-for k in range(n_perm):
-    for idx in idx_by_bin:
-        yp[idx] = y[rng.permutation(idx)]
-    perm[k] = slope_only(x, yp, sig)
+perm = permutation_slopes(x, y, sig, zbin, n_perm, rng)
 p_perm = float(np.mean(perm <= b))          # one-sided (lensing: b < 0)
 stats["permutation"] = {
     "n_perm": n_perm, "p_one_sided": max(p_perm, 1.0 / n_perm),
@@ -117,7 +116,7 @@ bb = np.empty(n_bboot)
 for k in range(n_bboot):
     pick = rng.integers(0, len(blocks), len(blocks))
     idx = np.concatenate([blocks[j] for j in pick])
-    bb[k] = slope_only(x[idx], y[idx], sig[idx])
+    bb[k] = slope_only(x[idx], y[idx], sig[idx], zbin[idx])
 stats["block_bootstrap"] = {"block_deg": BLOCK_DEG, "n_blocks": len(blocks),
                             "slope_err": float(bb.std())}
 
@@ -131,16 +130,13 @@ stats["kappa_vs_hostmass"] = {"n": int(hm_ok.sum()),
                               "p": float(p_hm)}
 # slope with a host-mass-step covariate: y = b*kappa + m*step + const
 step = (hx >= 10.0).astype(float)
-A = np.column_stack([x[hm_ok], step, np.ones(step.size)])
-W = 1.0 / sig[hm_ok] ** 2
-ATA = A.T @ (A * W[:, None]); ATy = A.T @ (W * y[hm_ok])
-coef = np.linalg.solve(ATA, ATy)
+A = np.column_stack([x[hm_ok], step])
+s_hm, y_hm, z_hm = sig[hm_ok], y[hm_ok], zbin[hm_ok]
+coef = fe_coeffs(A, y_hm, s_hm, z_hm)
 boot = np.empty(2000)
 for k in range(2000):
     i = rng.integers(0, step.size, step.size)
-    Ai = A[i]; Wi = W[i]
-    boot[k] = np.linalg.solve(Ai.T @ (Ai * Wi[:, None]),
-                              Ai.T @ (Wi * y[hm_ok][i]))[0]
+    boot[k] = fe_coeffs(A[i], y_hm[i], s_hm[i], z_hm[i])[0]
 stats["slope_with_masstep"] = {"slope": float(coef[0]),
                                "err": float(boot.std()),
                                "mass_step_mag": float(coef[1])}
@@ -167,7 +163,7 @@ rob["z_lt_1"] = list(wslope(d)) + [len(d)]
 sig_dl = np.sqrt(np.clip(good.MUERR.to_numpy() ** 2
                          - (0.055 * good.zHD.to_numpy()) ** 2,
                          0.05 ** 2, None))
-b_dl, e_dl = bootstrap_slope(x, y, sig_dl, rng, n_boot=4000)
+b_dl, e_dl = bootstrap_slope(x, y, sig_dl, rng, n_boot=4000, cells=zbin)
 rob["delensed_weights"] = [b_dl, e_dl, len(good)]
 if "area_flag" in good:
     d = good[~good.area_flag.astype(bool)]

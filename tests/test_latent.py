@@ -79,3 +79,25 @@ def test_latent_two_component_recovery():
     assert abs(fit["A_gal"] - 0.9) < 3 * fit["A_gal_err"]
     assert abs(fit["A_cl"] - 1.2) < 3 * fit["A_cl_err"]
     assert abs(fit["corr"]) < 0.5          # independent latents stay so
+
+
+def test_latent_bin_intercepts_absorb_bin_offsets():
+    """With y de-meaned within bins and bin-dependent offsets in x, the
+    fit must still recover A (per-bin intercepts, shrinkage toward the
+    bin mean), and adding a constant per bin to x or y changes nothing."""
+    rng = np.random.default_rng(23)
+    x, s2, zbin, y, sig2y, xi = _make_data(rng, n=4000, a_true=1.0)
+    off = rng.normal(0, 0.004, 10)[zbin]        # between-bin kappa means
+    w = 1.0 / sig2y
+    yd = y.copy()
+    for b in np.unique(zbin):
+        m = zbin == b
+        yd[m] -= np.average(yd[m], weights=w[m])
+    base = fit_amplitude(x, s2, zbin, y, sig2y)
+    shifted = fit_amplitude(x + off, s2, zbin, yd, sig2y)
+    assert abs(shifted["A"] - base["A"]) < 1e-6
+    assert abs(base["A"] - 1.0) < 3 * base["A_err_post"]
+    two = fit_two_component(x + off, s2, 0.3 * x + off, s2, zbin, yd,
+                            sig2y, n_boot=0)
+    two0 = fit_two_component(x, s2, 0.3 * x, s2, zbin, y, sig2y, n_boot=0)
+    assert abs(two["A_gal"] - two0["A_gal"]) < 1e-6

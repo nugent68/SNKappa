@@ -113,3 +113,66 @@ def test_gls_slope_correlated_noise():
     b_g, _ = gls_slope(x, y, np.diag(sig**2))
     b_w = np.polyfit(x, y, 1, w=1.0 / sig)[0]
     assert abs(b_g - b_w) < 1e-10
+
+
+def _cell_data(rng, n=3000, ncell=12):
+    """Residuals de-meaned within cells, regressor with cell offsets."""
+    cells = rng.integers(0, ncell, n)
+    sigma = rng.uniform(0.08, 0.3, n)
+    x = rng.normal(0, 0.008, n) + rng.normal(0, 0.004, ncell)[cells]
+    y = -2.17 * x + sigma * rng.standard_normal(n)
+    from snkappa.fitting import demean_cells
+    return x, demean_cells(y, sigma, cells), sigma, cells
+
+
+def test_cell_fixed_effects_remove_demeaning_attenuation():
+    """De-meaning y alone within cells attenuates the single-intercept
+    slope by the between-cell share of Var(x); the cell-fixed-effects
+    fit recovers the truth and equals the dummy-variable regression."""
+    from snkappa.fitting import fe_coeffs, gls_slope
+    rng = np.random.default_rng(5)
+    naive, fe = [], []
+    for _ in range(40):
+        x, y, sigma, cells = _cell_data(rng)
+        naive.append(weighted_slope(x, y, sigma)[0])
+        fe.append(weighted_slope(x, y, sigma, cells=cells)[0])
+    assert abs(np.mean(fe) - (-2.17)) < 4 * np.std(fe) / np.sqrt(40)
+    assert np.mean(naive) > np.mean(fe) + 0.2          # attenuated
+    b_dummy, _ = gls_slope(x, y, np.diag(sigma ** 2), cells=cells)
+    assert abs(fe[-1] - b_dummy) < 1e-8
+    assert abs(fe_coeffs(x[:, None], y, sigma, cells)[0] - fe[-1]) < 1e-8
+
+
+def test_cell_bootstrap_and_two_component():
+    from snkappa.fitting import two_component_slopes
+    rng = np.random.default_rng(9)
+    x, y, sigma, cells = _cell_data(rng)
+    b, e = bootstrap_slope(x, y, sigma, rng, n_boot=300, cells=cells)
+    assert abs(b - (-2.17)) < 4 * e
+    x2 = rng.normal(0, 0.006, x.size)
+    (b1, e1), (b2, e2) = two_component_slopes(x, x2, y, sigma, rng,
+                                              n_boot=200, cells=cells)
+    assert abs(b1 - b) < 3 * e1 and abs(b2) < 4 * e2
+
+
+def test_permutation_slopes_matches_loop():
+    """The vectorized within-cell shuffle has the same null width as the
+    explicit loop, is centred on zero, and never moves y across cells."""
+    from snkappa.fitting import permutation_slopes, demean_cells
+    rng = np.random.default_rng(3)
+    x, y, sigma, cells = _cell_data(rng, n=600, ncell=6)
+    null = permutation_slopes(x, y, sigma, cells, 4000, rng, batch=500)
+    xd = demean_cells(x, sigma, cells)
+    w = 1.0 / sigma ** 2
+    groups = [np.flatnonzero(cells == c) for c in np.unique(cells)]
+    loop = np.empty(4000)
+    yp = y.copy()
+    for k in range(4000):
+        for g in groups:
+            yp[g] = y[rng.permutation(g)]
+        loop[k] = np.sum(w * xd * yp) / np.sum(w * xd * xd)
+    assert abs(null.std() / loop.std() - 1) < 0.06
+    assert abs(null.mean()) < 4 * null.std() / np.sqrt(4000)
+    # constant-within-cell y is invariant under within-cell shuffles
+    yc = cells.astype(float)
+    assert np.allclose(permutation_slopes(x, yc, sigma, cells, 5, rng), 0.0)

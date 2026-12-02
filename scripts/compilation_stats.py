@@ -16,7 +16,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from snkappa.fitting import bootstrap_slope
+from snkappa.fitting import bootstrap_slope, weighted_slope
 
 BLOCK_DEG = 0.5
 
@@ -30,7 +30,9 @@ def main():
               & ~d.cluster_targeted.astype(bool)].reset_index(drop=True)
         x, y = d.kappa_ext.to_numpy(), d.hr.to_numpy()
         sig = d.MUERR.to_numpy()
-        b0 = float(np.polyfit(x, y, 1, w=1.0 / sig)[0])
+        # free intercept per source-redshift bin, as in every slope fit
+        zb = d.zbin.to_numpy()
+        b0 = weighted_slope(x, y, sig, cells=zb)[0]
 
         bra = np.floor(d.HOST_RA.to_numpy() / BLOCK_DEG)
         bdec = np.floor(d.HOST_DEC.to_numpy() / BLOCK_DEG)
@@ -40,14 +42,16 @@ def main():
         for k in range(4000):
             pick = rng.integers(0, len(blocks), len(blocks))
             idx = np.concatenate([blocks[j] for j in pick])
-            bb[k] = np.polyfit(x[idx], y[idx], 1, w=1.0 / sig[idx])[0]
+            bb[k] = weighted_slope(x[idx], y[idx], sig[idx],
+                                   cells=zb[idx])[0]
 
         jack = {}
         for s in d["sample"].unique():
             m = d["sample"] != s
             if m.sum() < 100 or (~m).sum() < 20:
                 continue
-            bj, ej = bootstrap_slope(x[m], y[m], sig[m], rng, n_boot=500)
+            bj, ej = bootstrap_slope(x[m], y[m], sig[m], rng, n_boot=500,
+                                     cells=zb[m])
             jack[s] = [bj, ej, int((~m).sum())]
 
         out = {"slope": b0,

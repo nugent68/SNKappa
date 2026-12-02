@@ -1,158 +1,158 @@
 {
   "S3_dust": {
-    "note": "dust correlated with the foreground halos would give d<c>/dkappa > 0; the residual dimming after the Tripp colour correction is (R_B - beta) dc. Fits are inverse-variance weighted by the released SALT parameter errors, matching the w = 1/sigma convention used for the slope fits. CRITICAL: c and x1 are de-meaned within (compilation, source-redshift bin) exactly as the Hubble residuals are. Without this the regression measures the redshift-dependent SELECTION on light-curve parameters -- kappa_ext grows with z through the lensing efficiency -- and returns spurious slopes that disagree in sign between compilations.",
+    "note": "dust correlated with the foreground halos would give d<c>/dkappa > 0; the residual dimming after the Tripp colour correction is (R_B - beta) dc. Fits are inverse-variance weighted by the released SALT parameter errors, matching the w = 1/sigma convention used for the slope fits. CRITICAL: c and x1 are de-meaned within (compilation, source-redshift bin) exactly as the Hubble residuals are. Without this the regression measures the redshift-dependent SELECTION on light-curve parameters -- kappa_ext grows with z through the lensing efficiency -- and returns spurious slopes that disagree in sign between compilations. kappa is projected onto the same cells (free intercept per cell in every fit).",
     "DES": {
       "n": 1450,
       "dc_dkappa": [
-        0.5701241171051024,
-        0.36985996677459737
+        0.5755637835790927,
+        0.38183262200157664
       ],
       "dx1_dkappa": [
-        10.775515508286956,
-        6.546510759902776
+        12.400814163366087,
+        8.113854725131015
       ]
     },
     "Union3": {
-      "n": 1213,
+      "n": 1211,
       "dc_dkappa": [
-        -0.11081772647851248,
-        0.38346778059881603
+        -0.07023494010327007,
+        0.40492582952651635
       ],
       "dx1_dkappa": [
-        -16.526653774178346,
-        7.512511990382193
+        -17.44868604005162,
+        7.892072541834134
       ]
     },
     "PantheonP": {
       "n": 901,
       "dc_dkappa": [
-        0.28650353157485137,
-        0.4956537195434863
+        0.30685306402794404,
+        0.5234998752820421
       ],
       "dx1_dkappa": [
-        -19.63727923614203,
-        8.846770352542723
+        -20.442109891300777,
+        9.45548429962801
       ]
     },
     "joint": {
-      "n": 2920,
+      "n": 2917,
       "dc_dkappa": [
-        0.31888561520012565,
-        0.2768543785106026
+        0.34889240940893146,
+        0.2947939502979384
       ],
       "implied_delta_A": [
-        0.22436478112120933,
-        0.19479201656053663
+        0.24355043253669442,
+        0.20578605944995298
       ],
-      "bound_delta_A_95_one_sided": 0.5447976483632921,
+      "bound_delta_A_95_one_sided": 0.5820685003318671,
       "one_sided_note": "extinction can only dim, so Delta A >= 0 physically; the correct limit is one-sided (95% upper) rather than a symmetric interval about zero",
       "R_B": 4.1,
-      "beta": 2.5721733792660944
+      "beta": 2.5841658049392793
     }
   },
   "S4_zbins": {
-    "note": "hr is de-meaned within Delta z_s = 0.05 bins upstream; these bins are far wider, so the comparison is meaningful",
+    "note": "hr and kappa are both de-meaned within Delta z_s = 0.05 cells; these bins are far wider, so the comparison is meaningful",
     "z_0.0_0.35": {
-      "n": 1229,
+      "n": 1228,
       "slope": [
-        -2.2537346324449836,
-        0.8998224578103285
+        -2.123645930231167,
+        0.9197852036296172
       ],
       "A": [
-        1.037883153646447,
-        0.4143835555390653
+        0.9779750923495518,
+        0.42357673972681
       ]
     },
     "z_0.35_0.65": {
-      "n": 1181,
+      "n": 1180,
       "slope": [
-        -1.1573336791696953,
-        0.6121594631156263
+        -1.2663897705011893,
+        0.6389037806263855
       ],
       "A": [
-        0.5329718554552189,
-        0.28190985086105597
+        0.5831940414952379,
+        0.29422606422557074
       ]
     },
     "z_0.65_2.0": {
-      "n": 510,
+      "n": 509,
       "slope": [
-        -2.3751852124949715,
-        0.5805951977467559
+        -2.6217449080859927,
+        0.6508013405449
       ],
       "A": [
-        1.0938132126781634,
-        0.2673739694791221
+        1.2073581485983704,
+        0.2997050930478457
       ]
     },
     "half_low": {
-      "n": 1460,
-      "z_split": 0.403605,
+      "n": 1458,
+      "z_split": 0.40361,
       "A": [
-        1.1408773221395507,
-        0.3776527105065697
+        1.1657107686749195,
+        0.4167197584378234
       ]
     },
     "half_high": {
-      "n": 1460,
-      "z_split": 0.403605,
+      "n": 1459,
+      "z_split": 0.40361,
       "A": [
-        0.7603033945131187,
-        0.1958026113091756
+        0.8278952343600987,
+        0.2098608965777343
       ]
     },
     "flatness": {
       "n_bins": 3,
-      "A_weighted_mean": 0.8659146483091629,
-      "chi2": 2.2935610568648084,
+      "A_weighted_mean": 0.9069657354235728,
+      "chi2": 2.243615875537012,
       "dof": 2,
-      "p_value": 0.3176578151873711,
+      "p_value": 0.3256904339834538,
       "note": "consistency of A across source-redshift bins; A is flat in z_s by construction because the prediction carries the full Sigma_crit efficiency, whereas selection, standardization drift and intrinsic-scatter mismodelling are not"
     }
   },
   "S5_magbias": {
-    "n_all": 2920,
-    "n_bright": 1915,
-    "n_faint": 1005,
+    "n_all": 2917,
+    "n_bright": 1922,
+    "n_faint": 995,
     "A_all": [
-      0.823840383465586,
-      0.17791486421805258
+      0.8807190169470183,
+      0.18655796023892315
     ],
     "A_bright_only": [
-      0.9945756758682665,
-      0.18303169213079903
+      1.1106269871475893,
+      0.18891684471288747
     ],
     "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell",
     "error_convention": "all quoted errors are nonparametric bootstrap (2000 pair resamples), NOT fit covariance; the two differ here because MUERR overestimates the residual scatter (chi2/dof < 1), so the subsets do not combine by inverse-variance addition of the quoted errors",
     "note": "the amplitude rises when the faint end is removed, opposite to the direction a selection-induced spurious signal requires. The excluded faint subset is reported for completeness only: the cut is made on apparent magnitude, which at fixed redshift is monotonic in the Hubble residual, so it conditions on the regression's own response and biases BOTH subset slopes toward zero. It cannot be read as a physical amplitude. The bias works against the observed shift, so the direction argument is conservative. See S5b_zcomplete for the same test cut on redshift alone.",
     "A_faint_only": [
-      -0.19660901667148367,
-      0.3024112562416735
+      0.0019124590963131333,
+      0.30688298373113965
     ],
     "sigma_A_fit_cov": {
-      "all": 0.17360611293328876,
-      "bright": 0.19963461883529368,
-      "faint": 0.3530647165613711
+      "all": 0.17760987205685036,
+      "bright": 0.2054519807055312,
+      "faint": 0.35389449740310636
     },
     "chi2_per_dof": {
-      "all": 0.8411169117658066,
-      "bright": 0.7398233604268353,
-      "faint": 0.7960453905347258
+      "all": 0.8415274414474201,
+      "bright": 0.7492825268474717,
+      "faint": 0.7773753695349673
     },
-    "faint_weight_share_from_fit_cov": 0.24376231274268265,
+    "faint_weight_share_from_fit_cov": 0.25266807041202693,
     "decomposition": {
-      "Sxx_direct": 7.0365753432077565,
-      "Sxx_reconstructed": 7.036575343207757,
-      "Sxy_direct": -12.588057975948509,
-      "Sxy_reconstructed": -12.588057975948507,
-      "A_direct": 0.8238403834655864,
-      "A_reconstructed": 0.8238403834655862,
-      "leverage_share_bright": 0.7562376872573172,
-      "leverage_share_faint": 0.24178056566668593,
-      "leverage_share_between": 0.001981747075996942,
-      "A_between_centroid": 60.169642864542446,
-      "delta_xbar": 0.0008152397983506761,
-      "delta_ybar": -0.10651655755301247,
+      "Sxx_direct": 6.722907964556673,
+      "Sxx_reconstructed": 6.722907964556674,
+      "Sxy_direct": -12.857272705328295,
+      "Sxy_reconstructed": -12.857272705328294,
+      "A_direct": 0.8807190169470183,
+      "A_reconstructed": 0.880719016947018,
+      "leverage_share_bright": 0.7473319295879729,
+      "leverage_share_faint": 0.2518758812014495,
+      "leverage_share_between": 0.0007921892105775208,
+      "A_between_centroid": 97.3252930157862,
+      "delta_xbar": 0.0005054350208530202,
+      "delta_ybar": -0.10681822716266365,
       "note": "A_full = w_b A_bright + w_f A_faint + w_c A_between, exact for a weighted fit with a refitted intercept. The between-centroid term is small in leverage but large in amplitude because the magnitude cut separates the two groups strongly in mean residual and barely at all in mean kappa"
     }
   },
@@ -176,12 +176,12 @@
         ],
         [
           0.3,
-          216,
+          217,
           0.0
         ],
         [
           0.4,
-          242,
+          241,
           0.0
         ],
         [
@@ -203,13 +203,13 @@
         ],
         [
           0.2,
-          157,
+          156,
           0.0
         ],
         [
           0.3,
           62,
-          0.016129032258064516
+          0.0
         ],
         [
           0.4,
@@ -220,92 +220,96 @@
       "Union3": [
         [
           0.1,
-          157,
+          158,
           0.0
         ],
         [
           0.2,
-          306,
+          304,
           0.0
         ],
         [
           0.3,
           232,
-          0.0
+          0.004310344827586207
         ],
         [
           0.4,
-          132,
-          0.007575757575757576
+          133,
+          0.007518796992481203
         ],
         [
           0.5,
-          93,
-          0.03225806451612903
+          92,
+          0.03260869565217391
         ],
         [
           0.6,
           74,
-          0.3108108108108108
+          0.32432432432432434
         ]
       ]
     },
-    "n_all": 2920,
-    "n_kept": 2191,
+    "n_all": 2917,
+    "n_kept": 2189,
     "n_by_compilation": {
-      "Union3": 920,
+      "Union3": 919,
       "DES": 890,
-      "PantheonP": 381
+      "PantheonP": 380
     },
     "A_all": [
-      0.823840383465586,
-      0.1755215689592723
+      0.8807190169470183,
+      0.18872924828185966
     ],
     "A_zcomplete": [
-      0.9240276525001486,
-      0.24476157744253998
+      0.9402631886887932,
+      0.26661021134773716
     ],
     "random_control_same_N": [
-      0.8269569140408771,
-      0.10290074472515755
+      0.8848674702224987,
+      0.10850006230875676
     ],
-    "kappa_std_all": 0.008382650720345636,
-    "kappa_std_kept": 0.006199681580095353,
+    "shift_cut_minus_all": [
+      0.05954417174177491,
+      0.18989209274001653
+    ],
+    "kappa_std_all": 0.008382931273348413,
+    "kappa_std_kept": 0.006197669194653386,
     "cut": "keep z < z_complete(compilation), where z_complete is the top of the highest dz=0.1 cell in which fewer than 5% of that compilation's SNe lie within 0.5 mag of its 95th-percentile mB faint envelope",
     "note": "the cut is a function of (compilation, z) only, so unlike S5 it conditions on nothing the regression uses as a response; the error grows because the excised high-z end carries the largest kappa",
     "A_excluded": [
-      0.7413347271036103,
-      0.2511068859209798
+      0.828600095518114,
+      0.2689537102178297
     ],
-    "n_excluded": 729
+    "n_excluded": 728
   },
   "S7b_clipped": {
-    "n_clipped_total": 14,
+    "n_clipped_total": 12,
     "n_clipped_with_kappa": 7,
-    "mean_kappa_clipped": 0.0005119533945572001,
-    "mean_kappa_field": 0.00034089623111339175,
-    "std_kappa_field": 0.007588557285150476,
+    "mean_kappa_clipped": 0.0011895592797495432,
+    "mean_kappa_field": 0.0003307965071685959,
+    "std_kappa_field": 0.007584441512176204,
     "note": "the 3.5-sigma clip is applied in the Union3 re-standardization only; DES-SN5YR and Pantheon+ ship standardized distances and receive no clip"
   },
   "S8_union3_standardization": {
-    "alpha": 0.12158491898545198,
-    "beta": 2.5721733792660944,
-    "M": -19.046719597590275,
-    "gamma_mass_step": -0.01689969505131343,
-    "n_used": 1373,
-    "hd_rms_mag": 0.1993471019778016,
-    "hd_nmad_mag": 0.15052071133267675,
+    "alpha": 0.12550523628025625,
+    "beta": 2.5841658049392793,
+    "M": -19.02904014040113,
+    "gamma_mass_step": -0.04896468407921887,
+    "n_used": 1371,
+    "hd_rms_mag": 0.20099352901653803,
+    "hd_nmad_mag": 0.152340882920481,
     "sigma_int_range": [
       0.01,
-      0.301
+      0.314
     ],
-    "n_clipped": 14
+    "n_clipped": 12
   },
   "P4_overlap": {
-    "n_rows": 3564,
-    "n_unique": 2920,
-    "n_pair_edges": 747,
-    "n_merges": 644,
+    "n_rows": 3562,
+    "n_unique": 2917,
+    "n_pair_edges": 748,
+    "n_merges": 645,
     "n_triple_overlap": 103,
     "note": "rows - merges = unique; the excess of pair edges over merges counts supernovae present in all three compilations (each closes a triangle)"
   },
@@ -313,8 +317,8 @@
     "runs": [
       {
         "A": [
-          0.30651066428876267,
-          0.031607228235201755
+          0.3307257057088249,
+          0.034094501435760906
         ],
         "kernel_arcmin": 0.0,
         "noise": "fiducial",
@@ -324,8 +328,8 @@
       },
       {
         "A": [
-          0.44804533074844566,
-          0.03743085107240354
+          0.48778462969833547,
+          0.038999112405560615
         ],
         "kernel_arcmin": 0.0,
         "noise": "noiseless",
@@ -335,8 +339,8 @@
       },
       {
         "A": [
-          0.5682049602551138,
-          0.04297583978924744
+          0.6218756022985954,
+          0.045766915769486
         ],
         "kernel_arcmin": 0.25,
         "noise": "noiseless",
@@ -346,8 +350,8 @@
       },
       {
         "A": [
-          0.7051437063367224,
-          0.05254419289307274
+          0.7804438721428453,
+          0.058315752184888735
         ],
         "kernel_arcmin": 0.5,
         "noise": "noiseless",
@@ -357,8 +361,8 @@
       },
       {
         "A": [
-          0.8348895791660224,
-          0.07240476852746376
+          0.940837773570838,
+          0.08464774226183892
         ],
         "kernel_arcmin": 0.85,
         "noise": "noiseless",
@@ -368,8 +372,8 @@
       },
       {
         "A": [
-          0.9344793006339814,
-          0.08073513825335221
+          1.0813673039819962,
+          0.09978384640296235
         ],
         "kernel_arcmin": 1.3,
         "noise": "noiseless",
@@ -379,8 +383,8 @@
       },
       {
         "A": [
-          0.44202969551325844,
-          0.08176324216856963
+          0.4948387955576186,
+          0.09639915035741607
         ],
         "kernel_arcmin": 1.3,
         "noise": "fiducial",
@@ -392,61 +396,61 @@
     "note": "lambda and A_mock are evaluated at DIFFERENT kernels for a principled reason, now demonstrable with the noisy 1.30' run. Attenuation of a weighted slope depends only on the PREDICTOR: with pred_noisy = pred_clean + eps, Cov(truth, pred) is unchanged and lambda = Var(clean) / [Var(clean) + Var(eps)] -- independent of the truth's resolution but NOT of the predictor's smoothing. The real analysis uses an UNSMOOTHED point prediction, so the applicable attenuation is the zero-kernel value. A_mock instead asks whether the pipeline recovers the correct amplitude against the mock's map-resolution truth, which requires matching the kernel -- an artifact of the simulation absent from real data, where both the prediction and the magnification are point quantities. Hence lambda at 0.00' (0.68) and A_mock at 1.30' (0.93). The matched-rung lambda (0.47) is reported because the referee asked for it: smoothing the predictor degrades its noise properties, since per-galaxy mass and photo-z errors do not average down as fast as the small-scale signal sharpens. It is a diagnostic of the smoothed predictor, not the correction applicable to this analysis.",
     "noiseless_ladder_A_mock": {
       "0.00": [
-        0.44804533074844566,
-        0.03743085107240354
+        0.48778462969833547,
+        0.038999112405560615
       ],
       "0.25": [
-        0.5682049602551138,
-        0.04297583978924744
+        0.6218756022985954,
+        0.045766915769486
       ],
       "0.50": [
-        0.7051437063367224,
-        0.05254419289307274
+        0.7804438721428453,
+        0.058315752184888735
       ],
       "0.85": [
-        0.8348895791660224,
-        0.07240476852746376
+        0.940837773570838,
+        0.08464774226183892
       ],
       "1.30": [
-        0.9344793006339814,
-        0.08073513825335221
+        1.0813673039819962,
+        0.09978384640296235
       ]
     },
     "lambda_at_kernel_0.00": [
-      0.6841063688282305,
-      0.09079045385599403
+      0.6780158405429016,
+      0.08845387251300539
     ],
     "lambda_at_kernel_0.00_inputs": {
       "noisy": [
-        0.30651066428876267,
-        0.031607228235201755
+        0.3307257057088249,
+        0.034094501435760906
       ],
       "noiseless": [
-        0.44804533074844566,
-        0.03743085107240354
+        0.48778462969833547,
+        0.038999112405560615
       ]
     },
     "lambda_at_kernel_1.30": [
-      0.47302245776163365,
-      0.09656958177677158
+      0.4576047322084164,
+      0.09864053580766874
     ],
     "lambda_at_kernel_1.30_inputs": {
       "noisy": [
-        0.44202969551325844,
-        0.08176324216856963
+        0.4948387955576186,
+        0.09639915035741607
       ],
       "noiseless": [
-        0.9344793006339814,
-        0.08073513825335221
+        1.0813673039819962,
+        0.09978384640296235
       ]
     },
     "A_deattenuated_using_lambda_at_kernel_1.30": [
-      1.7415663600799496,
-      0.51357144950832
+      1.9246282980873854,
+      0.5858080055849695
     ],
     "A_deattenuated_using_lambda_at_kernel_0.00": [
-      1.2041986999931653,
-      0.3019981338364318
+      1.298965251669943,
+      0.3265503461855824
     ]
   },
   "R2_R3_budget": {
@@ -459,9 +463,10 @@
     },
     "quadrature_at_A_0.79": 0.126,
     "fractional": 0.1595,
-    "rescaled_to_A_latent": 0.187,
-    "dust_sigma": 0.195,
-    "total_on_A_latent": 0.27,
-    "note": "multiplicative budget rescaled from A = 0.79 to A_latent = 1.17, then the measured dust uncertainty added in quadrature"
+    "rescaled_to_A_latent": 0.205,
+    "dust_sigma": 0.206,
+    "total_on_A_latent": 0.29,
+    "a_latent": 1.283,
+    "note": "multiplicative budget (evaluated at A = 0.79, i.e. as a fraction of the signal) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
   }
 }

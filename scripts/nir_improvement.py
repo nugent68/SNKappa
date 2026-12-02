@@ -300,14 +300,16 @@ def stage_fit(args):
                                   "zbin_new": "zbin"})
         hr = redemean(res_o, oms[s])
         muerr = g.MUERR_new.to_numpy()
+        # free intercept per source-redshift bin, as in every slope fit
+        zc = g.zbin_new.to_numpy()
         b_o, e_o = bootstrap_slope(g.kappa_ext_old.to_numpy(), hr,
-                                   muerr, rng)
+                                   muerr, rng, cells=zc)
         b_n, e_n = bootstrap_slope(g.kappa_ext_new.to_numpy(), hr,
-                                   muerr, rng)
+                                   muerr, rng, cells=zc)
         a_o, ae_o = bootstrap_slope(g.dmu_pred_old.to_numpy(), hr,
-                                    muerr, rng)
+                                    muerr, rng, cells=zc)
         a_n, ae_n = bootstrap_slope(g.dmu_pred_new.to_numpy(), hr,
-                                    muerr, rng)
+                                    muerr, rng, cells=zc)
         out[f"{s}_wls"] = {
             "n": len(g),
             "slope_old": [b_o, e_o], "slope_new": [b_n, e_n],

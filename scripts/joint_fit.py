@@ -27,7 +27,8 @@ import scipy.linalg as sla
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from snkappa.fitting import bootstrap_slope, gls_coeffs
+from snkappa.fitting import (bootstrap_slope, cell_codes, gls_coeffs,
+                             permutation_slopes, weighted_slope)
 from snkappa.kappa import angular_sep_arcsec
 
 OUT = Path("output/joint/joint_fit.json")
@@ -61,6 +62,14 @@ def load_all():
             "hr", "kappa_ext", "kappa_gal_ext", "kappa_cl_ext",
             "dmu_pred", "zbin"]
     return pd.concat([f[cols] for f in frames], ignore_index=True)
+
+
+def cell_key(d):
+    """Fixed-effect cells: the (compilation, source-redshift bin) cells
+    in which the Hubble residuals are de-meaned upstream. Every fit
+    carries a free intercept per cell so that kappa is projected onto
+    the same cells as the residuals."""
+    return (d.compilation + "|" + d.zbin.round(3).astype(str)).to_numpy()
 
 
 def match_pairs(d, ca, cb):
@@ -143,20 +152,21 @@ def main():
         m = np.flatnonzero(comp == u)
         rep_idx.append(m[np.argmin(sig[m])])
     rep = d.loc[rep_idx]
+    key = cell_key(rep)
     br, er = bootstrap_slope(rep.kappa_ext.to_numpy(), rep.hr.to_numpy(),
-                             rep.MUERR.to_numpy(), rng)
+                             rep.MUERR.to_numpy(), rng, cells=key)
     log(f"JOINT (dedup, best-measured rep): slope {br:+.3f} +- {er:.3f} "
         f"({abs(br)/er:.1f} sig)  A = {br/SLOPE_TH:.3f} "
         f"+- {er/abs(SLOPE_TH):.3f}  (N = {len(rep)})")
     b, e = br, er
 
     bx, ex = bootstrap_slope(rep.dmu_pred.to_numpy(), rep.hr.to_numpy(),
-                             rep.MUERR.to_numpy(), rng)
+                             rep.MUERR.to_numpy(), rng, cells=key)
     log(f"joint exact-dmu (dedup): A = {bx:+.3f} +- {ex:.3f}")
     from snkappa.fitting import two_component_slopes
     (bg, eg), (bc, ec) = two_component_slopes(
         rep.kappa_gal_ext.to_numpy(), rep.kappa_cl_ext.to_numpy(),
-        rep.hr.to_numpy(), rep.MUERR.to_numpy(), rng)
+        rep.hr.to_numpy(), rep.MUERR.to_numpy(), rng, cells=key)
     log(f"joint two-component (dedup): A_gal = {bg/SLOPE_TH:.2f} "
         f"+- {eg/abs(SLOPE_TH):.2f} | A_cl = {bc/SLOPE_TH:.2f} "
         f"+- {ec/abs(SLOPE_TH):.2f}")
@@ -168,8 +178,8 @@ def main():
         idx2 = [np.flatnonzero(comp == u)[
             r2.integers(0, (comp == u).sum())] for u in np.unique(comp)]
         rp = d.loc[idx2]
-        alts.append(np.polyfit(rp.kappa_ext, rp.hr, 1,
-                               w=1.0 / rp.MUERR)[0])
+        alts.append(weighted_slope(rp.kappa_ext, rp.hr, rp.MUERR,
+                                   cells=cell_key(rp))[0])
     log(f"representative sensitivity: slope spread {np.std(alts):.3f} "
         f"over 20 random choices")
 
@@ -189,27 +199,18 @@ def main():
         w = np.clip(w, FLOOR2 / 4, None)
         C = (V * w) @ V.T
         cf = sla.cho_factor(C, lower=True)
-    comps = ("DES", "Union3", "PantheonP")
-    ones = {c: (d.compilation == c).to_numpy(float) for c in comps}
-    X1 = np.column_stack([d.kappa_ext.to_numpy()]
-                         + [ones[c] for c in comps])
+    codes = cell_codes(cell_key(d))
+    D = np.zeros((n, codes.max() + 1))
+    D[np.arange(n), codes] = 1.0
+    X1 = np.column_stack([d.kappa_ext.to_numpy(), D])
     beta_g, cov_g = gls_coeffs(X1, d.hr.to_numpy(), C, cho=cf)
     bgls, egls = float(beta_g[0]), float(np.sqrt(cov_g[0, 0]))
     log(f"stacked GLS (floored pair cov, consistency): "
         f"slope {bgls:+.3f} +- {egls:.3f}")
 
     # permutation null on the dedup set (compilation x zbin cells)
-    key = (rep.compilation + "|" + rep.zbin.round(3).astype(str)).to_numpy()
-    xr = rep.kappa_ext.to_numpy()
-    yr = rep.hr.to_numpy()
-    wr = 1.0 / rep.MUERR.to_numpy()
-    groups = [np.flatnonzero(key == k) for k in np.unique(key)]
-    perm = np.empty(N_PERM)
-    yp = yr.copy()
-    for k in range(N_PERM):
-        for g in groups:
-            yp[g] = yr[rng.permutation(g)]
-        perm[k] = np.polyfit(xr, yp, 1, w=wr)[0]
+    perm = permutation_slopes(rep.kappa_ext.to_numpy(), rep.hr.to_numpy(),
+                              rep.MUERR.to_numpy(), key, N_PERM, rng)
     n_exceed = int(np.sum(perm <= b))
     p_measured = n_exceed / N_PERM          # 0 if nothing beat the data
     p_perm = max(p_measured, 1.0 / N_PERM)

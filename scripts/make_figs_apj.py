@@ -294,11 +294,16 @@ def f5_f6_pairs(cats):
     kk = 0.5 * (ppr.kappa_ext.to_numpy()[i2] + u3.kappa_ext.to_numpy()[j2])
     dhr = ppr.hr.to_numpy()[i2] - u3.hr.to_numpy()[j2]
     ax.plot(kk, dhr, ".", ms=3, color=GRAY, alpha=0.6, rasterized=True)
-    w = 1.0 / np.hypot(ppr.MUERR.to_numpy()[i2], u3.MUERR.to_numpy()[j2])
-    bd = np.polyfit(kk, dhr, 1, w=w)
+    sd = np.hypot(ppr.MUERR.to_numpy()[i2], u3.MUERR.to_numpy()[j2])
+    # same fit as pantheon_stats.py: free intercept per source-z bin;
+    # the line is drawn through the weighted centroid
+    from snkappa.fitting import weighted_slope
+    bd = weighted_slope(kk, dhr, sd, cells=ppr.zbin.to_numpy()[i2])[0]
+    w = 1.0 / sd ** 2
     xx = np.linspace(-0.01, 0.05, 10)
-    ax.plot(xx, np.polyval(bd, xx), "-", color=BLUE, lw=1.4,
-            label=f"slope = {bd[0]:+.2f}")
+    ax.plot(xx, np.average(dhr, weights=w)
+            + bd * (xx - np.average(kk, weights=w)), "-", color=BLUE,
+            lw=1.4, label=f"slope = {bd:+.2f}")
     ax.axhline(0, color="k", lw=0.6)
     ax.set_xlabel(r"$\kappa_{\rm ext}$ (matched)")
     ax.set_ylabel(r"$\Delta\mu_{\rm P+} - \Delta\mu_{\rm U3}$ [mag]")
@@ -318,7 +323,7 @@ def desi_trio():
     the text (the former Fig. 5 carried nothing the sentence does not).
     """
     des = jload("output/des_full/desi_impact.json")
-    dd_des = [s["ddchi2"] for s in des["scan"] if abs(s["A"] - 0.79) < .01][0]
+    dd_des = des["scan"][1]["ddchi2"]      # the measured-amplitude row
     u3 = jload("output/union3/desi_leg.json")["ddchi2"]
     pp = jload("output/pantheon/gls_fit.json")["desi_pantheon_leg"]["ddchi2"]
     return {"DES": dd_des, "Union3": u3, "PantheonP": pp,

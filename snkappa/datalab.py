@@ -8,6 +8,7 @@ cached to parquet keyed by a hash of the ADQL string, and recorded in a manifest
 from __future__ import annotations
 
 import hashlib
+import os
 import time
 import warnings
 from datetime import datetime, timezone
@@ -48,6 +49,10 @@ class TapClient:
             entry.update(nrows=len(df), cached=True)
             self.manifest.append(entry)
             return df
+        if os.environ.get("SNKAPPA_TAP_OFFLINE"):
+            # reruns that must reuse the cached catalogs exactly: a miss
+            # is an error, never a silent live query
+            raise RuntimeError(f"TAP cache miss in offline mode ({label})")
 
         result = None
         with warnings.catch_warnings():

@@ -2,17 +2,24 @@
 
 Model, per supernova i in source-redshift bin b:
 
-    xi_i  ~ N(0, tau_b^2)              latent catalog-visible convergence
+    xi_i  ~ N(mu_b, tau_b^2)           latent catalog-visible convergence
     x_i | xi_i ~ N(xi_i, s_i^2)        observed prediction; s_i^2 = per-SN
                                        Monte-Carlo noise variance (photo-z,
                                        M*, SMHM, concentration, cluster
                                        mass/miscentering, zero point)
-    y_i | xi_i ~ N(alpha + B xi_i, sigma_i^2),  B = -(5/ln10) A
+    y_i | xi_i ~ N(alpha_b + B xi_i, sigma_i^2),  B = -(5/ln10) A
 
 Marginalizing xi analytically gives the heteroscedastic conditional
 
-    y_i | x_i ~ N(alpha + B m_i,  B^2 v_i + sigma_i^2)
-    m_i = w_i x_i,  v_i = w_i s_i^2,  w_i = tau_b^2 / (tau_b^2 + s_i^2)
+    y_i | x_i ~ N(alpha_b + B m_i,  B^2 v_i + sigma_i^2)
+    m_i = w_i (x_i - mu_b),  v_i = w_i s_i^2,
+    w_i = tau_b^2 / (tau_b^2 + s_i^2)
+
+The intercept alpha_b is free per bin: the Hubble residuals are
+de-meaned within the same source-redshift bins upstream, so the
+regressor has to be projected onto them too (a single intercept would
+leave the between-bin variance of x in the fit and attenuate A). mu_b is
+the bin mean of x, so each prediction shrinks toward its own bin's mean.
 
 i.e. each supernova is de-attenuated by its own reliability w_i -- the
 "fully heteroscedastic latent-variable regression" of the manuscript.
@@ -29,7 +36,7 @@ independent, justified by the measured cross-correlation r = 0.015):
     y_i | x_g, x_c ~ N(alpha + B_g m_gi + B_c m_ci,
                        B_g^2 v_gi + B_c^2 v_ci + sigma_i^2)
 
-alpha is profiled analytically (it is a weighted mean); A posteriors are
+alpha_b is profiled analytically (a weighted mean per bin); A posteriors are
 evaluated on a grid with a flat prior; quoted errors are the posterior
 std with an outer bootstrap over supernovae (which re-estimates tau_b)
 added in quadrature.
@@ -64,15 +71,31 @@ def bin_tau2(x, s2, zbin, rand_based_tau2=None):
     return tau2
 
 
-def _profile_alpha_loglike(mu_pred, var_tot, y):
-    """log L profiled over the intercept alpha (analytic weighted mean)."""
+def bin_codes(zbin):
+    """Dense integer bin codes 0..K-1."""
+    return np.unique(np.asarray(zbin), return_inverse=True)[1]
+
+
+def center_in_bins(x, codes):
+    """x minus its bin mean (the mu_b of the latent prior)."""
+    x = np.asarray(x, dtype=float)
+    return x - (np.bincount(codes, x) / np.bincount(codes))[codes]
+
+
+def _profile_alpha_loglike(mu_pred, var_tot, y, codes=None):
+    """log L profiled over the intercept (analytic weighted mean); one
+    intercept per bin when `codes` is given, a single one otherwise."""
     w = 1.0 / var_tot
-    alpha = np.sum(w * (y - mu_pred)) / np.sum(w)
+    if codes is None:
+        alpha = np.sum(w * (y - mu_pred)) / np.sum(w)
+    else:
+        alpha = (np.bincount(codes, w * (y - mu_pred))
+                 / np.bincount(codes, w))[codes]
     r = y - mu_pred - alpha
     return -0.5 * np.sum(r * r * w + np.log(var_tot)), alpha
 
 
-def loglike_amplitude(A, x, s2, tau2, y, sig2_y, s2_berk=0.0):
+def loglike_amplitude(A, x, s2, tau2, y, sig2_y, s2_berk=0.0, codes=None):
     """Profiled log-likelihood of the single amplitude A.
 
     s2 is the CLASSICAL noise variance (prediction built from noisy
@@ -82,17 +105,20 @@ def loglike_amplitude(A, x, s2, tau2, y, sig2_y, s2_berk=0.0):
     intrinsic scatter, miscentering) -- it adds B^2 s2_berk to the
     residual and does NOT attenuate; treating it as classical over-shrinks
     the noisiest sight lines and inflates A.
+
+    x must already be centred within bins (center_in_bins) when `codes`
+    (the bin codes, for the per-bin intercept) is given.
     """
     B = SLOPE_TH * A
     w = tau2 / (tau2 + s2)
     m = w * x
     v = w * s2
     return _profile_alpha_loglike(
-        B * m, B * B * (v + s2_berk) + sig2_y, y)[0]
+        B * m, B * B * (v + s2_berk) + sig2_y, y, codes)[0]
 
 
 def loglike_two(Ag, Ac, xg, s2g, tau2g, xc, s2c, tau2c, y, sig2_y,
-                s2g_berk=0.0, s2c_berk=0.0):
+                s2g_berk=0.0, s2c_berk=0.0, codes=None):
     """Profiled log-likelihood of (A_gal, A_cl); classical/Berkson split
     per component as in loglike_amplitude."""
     Bg = SLOPE_TH * Ag
@@ -102,7 +128,7 @@ def loglike_two(Ag, Ac, xg, s2g, tau2g, xc, s2c, tau2c, y, sig2_y,
     mu = Bg * wg * xg + Bc * wc * xc
     var = (Bg * Bg * (wg * s2g + s2g_berk)
            + Bc * Bc * (wc * s2c + s2c_berk) + sig2_y)
-    return _profile_alpha_loglike(mu, var, y)[0]
+    return _profile_alpha_loglike(mu, var, y, codes)[0]
 
 
 def _posterior_moments(grid, logl):
@@ -129,8 +155,11 @@ def fit_amplitude(x, s2, zbin, y, sig2_y, rng=None, n_boot=200,
     sb = 0.0 if s2_berk is None else np.asarray(s2_berk, float)
     grid = np.linspace(-1.0, 3.0, 401) if grid is None else grid
 
+    codes = bin_codes(zbin)
+    x = center_in_bins(x, codes)
     tau2 = bin_tau2(x, s2, zbin, rand_based_tau2)
-    logl = np.array([loglike_amplitude(a, x, s2, tau2, y, sig2_y, sb)
+    logl = np.array([loglike_amplitude(a, x, s2, tau2, y, sig2_y, sb,
+                                       codes)
                      for a in grid])
     A, sA = _posterior_moments(grid, logl)
 
@@ -141,9 +170,11 @@ def fit_amplitude(x, s2, zbin, y, sig2_y, rng=None, n_boot=200,
         sb_arr = np.broadcast_to(sb, x.shape)
         for k in range(n_boot):
             i = rng.integers(0, n, n)
-            t2 = bin_tau2(x[i], s2[i], zbin[i], rand_based_tau2)
-            ll = np.array([loglike_amplitude(a, x[i], s2[i], t2, y[i],
-                                             sig2_y[i], sb_arr[i])
+            ci = bin_codes(codes[i])
+            xi = center_in_bins(x[i], ci)
+            t2 = bin_tau2(xi, s2[i], zbin[i], rand_based_tau2)
+            ll = np.array([loglike_amplitude(a, xi, s2[i], t2, y[i],
+                                             sig2_y[i], sb_arr[i], ci)
                            for a in grid])
             boots[k] = _posterior_moments(grid, ll)[0]
         boot_sd = float(boots.std())
@@ -168,10 +199,13 @@ def fit_two_component(xg, s2g, xc, s2c, zbin, y, sig2_y, rng=None,
     sbc = 0.0 if s2c_berk is None else np.asarray(s2c_berk, float)
     grid = np.linspace(-1.0, 3.0, 161) if grid is None else grid
 
+    codes = bin_codes(zbin)
+    xg = center_in_bins(xg, codes)
+    xc = center_in_bins(xc, codes)
     t2g = bin_tau2(xg, s2g, zbin)
     t2c = bin_tau2(xc, s2c, zbin)
     ll = np.array([[loglike_two(ag, ac, xg, s2g, t2g, xc, s2c, t2c,
-                                y, sig2_y, sbg, sbc)
+                                y, sig2_y, sbg, sbc, codes)
                     for ac in grid] for ag in grid])
     ll -= ll.max()
     p = np.exp(ll)
@@ -191,11 +225,15 @@ def fit_two_component(xg, s2g, xc, s2c, zbin, y, sig2_y, rng=None,
         coarse = grid[::4] if grid.size > 80 else grid
         for k in range(n_boot):
             i = rng.integers(0, n, n)
-            tg = bin_tau2(xg[i], s2g[i], zbin[i])
-            tc = bin_tau2(xc[i], s2c[i], zbin[i])
-            llb = np.array([[loglike_two(a1, a2, xg[i], s2g[i], tg,
-                                         xc[i], s2c[i], tc, y[i],
-                                         sig2_y[i], sbg_a[i], sbc_a[i])
+            ci = bin_codes(codes[i])
+            xgi = center_in_bins(xg[i], ci)
+            xci = center_in_bins(xc[i], ci)
+            tg = bin_tau2(xgi, s2g[i], zbin[i])
+            tc = bin_tau2(xci, s2c[i], zbin[i])
+            llb = np.array([[loglike_two(a1, a2, xgi, s2g[i], tg,
+                                         xci, s2c[i], tc, y[i],
+                                         sig2_y[i], sbg_a[i], sbc_a[i],
+                                         ci)
                              for a2 in coarse] for a1 in coarse])
             llb -= llb.max()
             pb = np.exp(llb); pb /= pb.sum()

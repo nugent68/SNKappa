@@ -113,6 +113,9 @@ def parse_args():
     p.add_argument("--fb-masses", default="",
                    help="fb_masses.csv (FrankenBlast campaign): override "
                         "per-galaxy logM* by ls_id where fitted")
+    p.add_argument("--stats-only", action="store_true",
+                   help="refit from the existing des_all_kappa[_variant]"
+                        ".csv; the convergences are not recomputed")
     return p.parse_args()
 
 
@@ -174,6 +177,12 @@ def main():
     excise_frac = 0.1 if args.excise_host else None
     outdir = Path("output/des_full"); outdir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(20130901)
+    if args.stats_only:
+        prev = json.loads((outdir / f"fit_summary{suffix}.json").read_text())
+        res = pd.read_csv(outdir / f"des_all_kappa{suffix}.csv")
+        fit_stats(res, rng, outdir, suffix, prev["variant"], prev["args"],
+                  prev.get("n_dmu_clipped", 0))
+        return
     sn_all = load_des()
     r_out = APERTURE_ARCMIN * 60.0
     results = []
@@ -361,23 +370,32 @@ def main():
     w = 1.0 / res.MUERR**2
     res["hr_glob"] = res.hr - np.average(res.hr, weights=w)
     # per-z-bin demean (TODO 3.1): kills residual cosmology/calibration
-    # z-trends; kappa_ext is already per-bin zero-pointed, so this is free
+    # z-trends. kappa_ext is zero-pointed on RANDOM sight lines, not on
+    # the SN sample, so its bin means are not zero: the fits below carry
+    # a free intercept per bin (cells=zbin) to project it the same way
     res["hr"] = res.hr_glob
     for zb, idx in res.groupby("zbin").groups.items():
         ww = 1.0 / res.loc[idx, "MUERR"] ** 2
         res.loc[idx, "hr"] -= np.average(res.loc[idx, "hr"], weights=ww)
     res.to_csv(outdir / f"des_all_kappa{suffix}.csv", index=False)
+    fit_stats(res, rng, outdir, suffix, args.variant or "headline",
+              vars(args), N_CLIP[0])
 
+
+def fit_stats(res, rng, outdir, suffix, variant, run_args, n_clip):
+    """Slope fits on a finished catalog. Every fit carries a free
+    intercept per source-redshift bin (cells=zbin): hr is de-meaned in
+    those bins, so kappa must be projected onto them too."""
     def fit(d, label):
         b, e = bootstrap_slope(d.kappa_ext.to_numpy(), d.hr.to_numpy(),
-                               d.MUERR.to_numpy(), rng)
+                               d.MUERR.to_numpy(), rng,
+                               cells=d.zbin.to_numpy())
         log(f"{label:34s} N={len(d):4d} slope={b:+.2f}+-{e:.2f} "
             f"({abs(b)/e:.1f} sig) sig_k={d.kappa_ext.std():.4f}")
         return b, e
 
     log("=" * 64)
-    summary = {"variant": args.variant or "headline",
-               "args": vars(args), "n_all": len(res)}
+    summary = {"variant": variant, "args": run_args, "n_all": len(res)}
     summary["slope_all"] = fit(res, "all fields, raw")
     good = res[res.PROBIA > 0.9]
     summary["n_good"] = len(good)
@@ -394,7 +412,8 @@ def main():
     slope_th = -5.0 / np.log(10.0)
     (bg, eg), (bc, ec) = two_component_slopes(
         good.kappa_gal_ext.to_numpy(), good.kappa_cl_ext.to_numpy(),
-        good.hr.to_numpy(), good.MUERR.to_numpy(), rng)
+        good.hr.to_numpy(), good.MUERR.to_numpy(), rng,
+        cells=good.zbin.to_numpy())
     summary["two_component"] = {
         "slope_gal": [bg, eg], "slope_cl": [bc, ec],
         "A_gal": [bg / slope_th, eg / abs(slope_th)],
@@ -410,14 +429,15 @@ def main():
     # exact-prediction fit: hr vs dmu_pred (kappa AND shear, exact
     # magnification); the slope is the amplitude A directly
     b_x, e_x = bootstrap_slope(good.dmu_pred.to_numpy(), good.hr.to_numpy(),
-                               good.MUERR.to_numpy(), rng)
+                               good.MUERR.to_numpy(), rng,
+                               cells=good.zbin.to_numpy())
     summary["slope_dmu_exact"] = [b_x, e_x]
     summary["sigma_dmu_pred"] = float(good.dmu_pred.std())
     summary["mean_gamma"] = float(good.gamma.mean())
-    summary["n_dmu_clipped"] = N_CLIP[0]
+    summary["n_dmu_clipped"] = n_clip
     log(f"exact-dmu fit (shear incl.): A = {b_x:+.3f} +- {e_x:.3f} "
         f"| sig_dmu_pred = {good.dmu_pred.std():.4f} mag "
-        f"| <|gamma|> = {good.gamma.mean():.4f} | clipped {N_CLIP[0]}")
+        f"| <|gamma|> = {good.gamma.mean():.4f} | clipped {n_clip}")
 
     hi = good[good.kappa_ext > 0.005]; lo_ = good[good.kappa_ext <= 0.005]
     log(f"mean HR kappa>0.005: {np.average(hi.hr, weights=1/hi.MUERR**2):+.3f}"

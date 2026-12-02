@@ -31,7 +31,10 @@ from scipy.optimize import minimize_scalar, minimize
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-A_HAT = 0.79
+# the measured DES-SN5YR amplitude (make_figs.py), read rather than
+# hard-coded so the de-lensing correction follows the fit
+A_HAT = json.loads(
+    Path("output/des_full/paper_stats.json").read_text())["amplitude"][0]
 SLOPE_TH = -5.0 / np.log(10.0)
 OUT = Path("output/des_full/delens_demo.json")
 

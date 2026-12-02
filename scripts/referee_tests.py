@@ -40,11 +40,19 @@ from astropy.cosmology import FlatLambdaCDM
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from snkappa.fitting import bootstrap_slope
+from snkappa.fitting import bootstrap_slope, demean_cells, weighted_slope
 
 OUT = Path("output/referee/referee_tests.json")
 SLOPE_TH = -5.0 / np.log(10.0)
 RNG = np.random.default_rng(20130901)
+
+
+def cell_key(d):
+    """(compilation, source-redshift bin) fixed-effect cells of the
+    deduplicated joint set; every fit below carries a free intercept per
+    cell, so kappa is projected onto the same cells as the response."""
+    import joint_fit as jf
+    return jf.cell_key(d)
 
 
 # ------------------------------------------------------------ SALT join
@@ -76,9 +84,8 @@ def salt_frames():
         pp = pp.rename(columns={cid: "CID"})
         out["PantheonP"] = pp[cols].copy()
 
-    u3_pickle = Path("data_union3/inputs_union3.pickle")
-    if u3_pickle.exists():
-        import union3_prep as up
+    import union3_prep as up
+    if up.LCFITS.exists():
         df, cov = up.load_inputs()
         cv = np.asarray(cov, dtype=float)       # [N, 3, 3] mB, x1, c
         df = df.copy()
@@ -128,8 +135,10 @@ def s3_dust(kap, salt, beta, rep=None):
                     "redshift-dependent SELECTION on light-curve "
                     "parameters -- kappa_ext grows with z through the "
                     "lensing efficiency -- and returns spurious slopes "
-                    "that disagree in sign between compilations.")}
-    allc, allk, alls = [], [], []
+                    "that disagree in sign between compilations. "
+                    "kappa is projected onto the same cells (free "
+                    "intercept per cell in every fit).")}
+    allc, allk, alls, allz = [], [], [], []
     for comp, k in kap.items():
         if comp not in salt:
             continue
@@ -148,7 +157,8 @@ def s3_dust(kap, salt, beta, rep=None):
             if good.sum() < 50:
                 continue
             y = demean_by_bin(y, zb, s, good)
-            b, e = bootstrap_slope(x[good], y[good], s[good], RNG)
+            b, e = bootstrap_slope(x[good], y[good], s[good], RNG,
+                                   cells=zb[good])
             block[f"d{par}_dkappa"] = [float(b), float(e)]
         res[comp] = block
         sc = m.cERR.to_numpy(float)
@@ -157,6 +167,7 @@ def s3_dust(kap, salt, beta, rep=None):
         allc.append(demean_by_bin(m.c.to_numpy(float), zb, sc, gc))
         allk.append(x)
         alls.append(sc)
+        allz.append(np.array([f"{comp}|{z}" for z in zb]))
     # joint fit on the DEDUPLICATED sight lines (a supernova present in
     # two or three compilations must not enter the joint regression
     # more than once -- the same maximal-independent set the joint
@@ -181,17 +192,19 @@ def s3_dust(kap, salt, beta, rep=None):
             g = np.isfinite(yy) & np.isfinite(sc)
             parts.append((m.kappa_ext.to_numpy(float),
                           demean_by_bin(yy, m.zbin.to_numpy(), sc, g),
-                          sc, g))
+                          sc, cell_key(m)))
         if parts:
             allk = [p[0] for p in parts]
             allc = [p[1] for p in parts]
             alls = [p[2] for p in parts]
+            allz = [p[3] for p in parts]
     if allc:
         x = np.concatenate(allk)
         y = np.concatenate(allc)
         s = np.concatenate(alls)
+        zc = np.concatenate(allz)
         g = np.isfinite(x) & np.isfinite(y) & np.isfinite(s)
-        b, e = bootstrap_slope(x[g], y[g], s[g], RNG)
+        b, e = bootstrap_slope(x[g], y[g], s[g], RNG, cells=zc[g])
         b, e = float(b), float(e)
         # implied amplitude suppression: residual dimming per unit kappa
         # is (R_B - beta) * dc/dkappa, against the lensing 2.171 per
@@ -262,13 +275,13 @@ def primary_set():
 def s4_zbins(rep):
     """A in wide source-redshift bins.
 
-    NOTE the Hubble residuals are already de-meaned within the
-    Delta z_s = 0.05 prediction bins upstream, so this measures the
-    within-bin slope; the bins here are much wider than the de-meaning
-    bins, so the test retains its diagnostic power.
+    NOTE both the Hubble residuals and kappa are projected onto the
+    Delta z_s = 0.05 prediction bins (free intercept per cell), so this
+    measures the within-bin slope; the bins here are much wider than
+    the de-meaning bins, so the test retains its diagnostic power.
     """
-    out = {"note": ("hr is de-meaned within Delta z_s = 0.05 bins "
-                    "upstream; these bins are far wider, so the "
+    out = {"note": ("hr and kappa are both de-meaned within Delta z_s "
+                    "= 0.05 cells; these bins are far wider, so the "
                     "comparison is meaningful")}
     edges = [(0.0, 0.35), (0.35, 0.65), (0.65, 2.0)]
     for lo, hi in edges:
@@ -276,7 +289,7 @@ def s4_zbins(rep):
         if len(s) < 100:
             continue
         b, e = bootstrap_slope(s.kappa_ext.to_numpy(), s.hr.to_numpy(),
-                               s.MUERR.to_numpy(), RNG)
+                               s.MUERR.to_numpy(), RNG, cells=cell_key(s))
         out[f"z_{lo}_{hi}"] = {
             "n": int(len(s)), "slope": [b, e],
             "A": [b / SLOPE_TH, e / abs(SLOPE_TH)]}
@@ -285,7 +298,7 @@ def s4_zbins(rep):
     for lab, s in (("low", rep[rep.zHD < zmed]),
                    ("high", rep[rep.zHD >= zmed])):
         b, e = bootstrap_slope(s.kappa_ext.to_numpy(), s.hr.to_numpy(),
-                               s.MUERR.to_numpy(), RNG)
+                               s.MUERR.to_numpy(), RNG, cells=cell_key(s))
         out[f"half_{lab}"] = {"n": int(len(s)), "z_split": zmed,
                               "A": [b / SLOPE_TH, e / abs(SLOPE_TH)]}
     # flatness statistic over the three wide bins
@@ -393,9 +406,9 @@ def s5_magbias(rep, kap, salt):
     s = r[keep & has_mb]                      # bright subset
     f = r[(~keep) & has_mb]                   # the excluded faint end
     b, e = bootstrap_slope(s.kappa_ext.to_numpy(), s.hr.to_numpy(),
-                           s.MUERR.to_numpy(), RNG)
+                           s.MUERR.to_numpy(), RNG, cells=cell_key(s))
     b0, e0 = bootstrap_slope(r.kappa_ext.to_numpy(), r.hr.to_numpy(),
-                             r.MUERR.to_numpy(), RNG)
+                             r.MUERR.to_numpy(), RNG, cells=cell_key(r))
     out = {"n_all": int(len(r)), "n_bright": int(len(s)),
            "n_faint": int(len(f)),
            "A_all": [b0 / SLOPE_TH, e0 / abs(SLOPE_TH)],
@@ -425,11 +438,21 @@ def s5_magbias(rep, kap, salt):
                     "alone.")}
     if len(f) > 50:
         bf, ef = bootstrap_slope(f.kappa_ext.to_numpy(), f.hr.to_numpy(),
-                                 f.MUERR.to_numpy(), RNG)
+                                 f.MUERR.to_numpy(), RNG, cells=cell_key(f))
         out["A_faint_only"] = [bf / SLOPE_TH, ef / abs(SLOPE_TH)]
-        fa = _wls(r.kappa_ext, r.hr, r.MUERR)
-        fb = _wls(s.kappa_ext, s.hr, s.MUERR)
-        ff = _wls(f.kappa_ext, f.hr, f.MUERR)
+        # the pooled identity is evaluated on kappa and hr de-meaned in
+        # the cells of the FULL set, so A_direct is the cell-fixed-effects
+        # amplitude; the subsets inside the identity keep those
+        # full-sample cell means (the quoted A_bright / A_faint re-project
+        # within each subset and differ slightly)
+        rr = r[has_mb].copy()
+        ck = cell_key(rr)
+        rr["kappa_ext"] = demean_cells(rr.kappa_ext, rr.MUERR, ck)
+        rr["hr"] = demean_cells(rr.hr, rr.MUERR, ck)
+        kp = keep[has_mb.to_numpy()]
+        fa = _wls(rr.kappa_ext, rr.hr, rr.MUERR)
+        fb = _wls(rr.kappa_ext[kp], rr.hr[kp], rr.MUERR[kp])
+        ff = _wls(rr.kappa_ext[~kp], rr.hr[~kp], rr.MUERR[~kp])
         out["sigma_A_fit_cov"] = {
             "all": fa["sigma_b_cov"] / abs(SLOPE_TH),
             "bright": fb["sigma_b_cov"] / abs(SLOPE_TH),
@@ -495,17 +518,34 @@ def s5b_zcomplete(rep, kap, salt, dz=0.1, f_max=0.05, edge=0.5):
     sub, exc = r[keep], r[~keep]
     b, e = bootstrap_slope(sub.kappa_ext.to_numpy(), sub.hr.to_numpy(),
                            sub.MUERR.to_numpy(),
-                           np.random.default_rng(20130901))
+                           np.random.default_rng(20130901),
+                           cells=cell_key(sub))
     b0, e0 = bootstrap_slope(r.kappa_ext.to_numpy(), r.hr.to_numpy(),
                              r.MUERR.to_numpy(),
-                             np.random.default_rng(20130901))
+                             np.random.default_rng(20130901),
+                             cells=cell_key(r))
     rng = np.random.default_rng(7)
+    xr, yr, sr, cr = (r.kappa_ext.to_numpy(), r.hr.to_numpy(),
+                      r.MUERR.to_numpy(), cell_key(r))
     ctrl = []
     for _ in range(500):
-        d = r.iloc[rng.choice(len(r), len(sub), replace=False)]
-        ctrl.append(np.polyfit(d.kappa_ext.to_numpy(), d.hr.to_numpy(),
-                               1, w=1.0 / d.MUERR.to_numpy())[0] / SLOPE_TH)
+        i = rng.choice(len(r), len(sub), replace=False)
+        ctrl.append(weighted_slope(xr[i], yr[i], sr[i], cells=cr[i])[0]
+                    / SLOPE_TH)
     ctrl = np.asarray(ctrl)
+    # paired bootstrap of the shift itself: resample the full set, apply
+    # the cut inside each resample. The random-subsample control above
+    # keeps the high-z leverage the cut removes, so its scatter is NOT
+    # the error on (cut - full).
+    shift = []
+    for _ in range(2000):
+        i = rng.integers(0, len(r), len(r))
+        ki = keep[i]
+        a_f = weighted_slope(xr[i], yr[i], sr[i], cells=cr[i])[0]
+        a_c = weighted_slope(xr[i][ki], yr[i][ki], sr[i][ki],
+                             cells=cr[i][ki])[0]
+        shift.append((a_c - a_f) / SLOPE_TH)
+    shift = np.asarray(shift)
     out = {"z_complete": zc,
            "truncated_fraction_by_cell": frac,
            "n_all": int(len(r)), "n_kept": int(len(sub)),
@@ -514,6 +554,8 @@ def s5b_zcomplete(rep, kap, salt, dz=0.1, f_max=0.05, edge=0.5):
            "A_all": [b0 / SLOPE_TH, e0 / abs(SLOPE_TH)],
            "A_zcomplete": [b / SLOPE_TH, e / abs(SLOPE_TH)],
            "random_control_same_N": [float(ctrl.mean()), float(ctrl.std())],
+           "shift_cut_minus_all": [float((b - b0) / SLOPE_TH),
+                                   float(shift.std())],
            "kappa_std_all": float(r.kappa_ext.std()),
            "kappa_std_kept": float(sub.kappa_ext.std()),
            "cut": (f"keep z < z_complete(compilation), where z_complete "
@@ -529,13 +571,14 @@ def s5b_zcomplete(rep, kap, salt, dz=0.1, f_max=0.05, edge=0.5):
     if len(exc) > 50:
         be, ee = bootstrap_slope(exc.kappa_ext.to_numpy(),
                                  exc.hr.to_numpy(), exc.MUERR.to_numpy(),
-                                 np.random.default_rng(20130901))
+                                 np.random.default_rng(20130901),
+                                 cells=cell_key(exc))
         out["A_excluded"] = [be / SLOPE_TH, ee / abs(SLOPE_TH)]
         out["n_excluded"] = int(len(exc))
     return out
 
 
-def budget(dust_sigma, a_ref=0.79, sys_ref=0.126, a_latent=1.173):
+def budget(dust_sigma, a_latent, a_ref=0.79, sys_ref=0.126):
     """Systematic budget on the LATENT amplitude (referee R2, R3).
 
     The pre-existing budget is multiplicative and was evaluated at
@@ -557,9 +600,11 @@ def budget(dust_sigma, a_ref=0.79, sys_ref=0.126, a_latent=1.173):
             "rescaled_to_A_latent": round(float(sys_scaled), 3),
             "dust_sigma": round(float(dust_sigma), 3),
             "total_on_A_latent": round(total, 3),
-            "note": ("multiplicative budget rescaled from A = 0.79 to "
-                     "A_latent = 1.17, then the measured dust "
-                     "uncertainty added in quadrature")}
+            "a_latent": round(float(a_latent), 3),
+            "note": ("multiplicative budget (evaluated at A = 0.79, "
+                     "i.e. as a fraction of the signal) rescaled to "
+                     "the joint latent amplitude, then the measured "
+                     "dust uncertainty added in quadrature")}
 
 
 # ----------------------------------------------------------------- S7b
@@ -688,7 +733,8 @@ def s1_mock():
 
     # de-attenuated weighted amplitude, with sigma(lambda) propagated
     # (the first response under-propagated this: we quoted +-0.28)
-    A_w = [0.8238, 0.1753]
+    A_w = json.loads(Path("output/joint/joint_fit.json").read_text())[
+        "A_joint"]
     for tag in ("lambda_at_kernel_1.30", "lambda_at_kernel_0.00"):
         lam = out.get(tag)
         if lam:
@@ -728,7 +774,9 @@ def main():
     }
     dj = res["S3_dust"].get("joint", {})
     if dj:
-        res["R2_R3_budget"] = budget(abs(dj["implied_delta_A"][1]))
+        a_lat = json.loads(Path("output/joint/joint_latent.json")
+                           .read_text())["joint_latent"]["A"]
+        res["R2_R3_budget"] = budget(abs(dj["implied_delta_A"][1]), a_lat)
     OUT.write_text(json.dumps(res, indent=2, default=float))
 
     j = res["S3_dust"].get("joint", {})
@@ -759,7 +807,9 @@ def main():
         print(f"S5b z<{zc['z_complete']} A = {zc['A_zcomplete'][0]:.3f}+-"
               f"{zc['A_zcomplete'][1]:.3f} (N={zc['n_kept']}), random "
               f"control {zc['random_control_same_N'][0]:.3f}+-"
-              f"{zc['random_control_same_N'][1]:.3f}")
+              f"{zc['random_control_same_N'][1]:.3f}; shift "
+              f"{zc['shift_cut_minus_all'][0]:+.3f}+-"
+              f"{zc['shift_cut_minus_all'][1]:.3f} (paired bootstrap)")
     c = res["S7b_clipped"]
     print(f"S7b clipped <kappa> = {c['mean_kappa_clipped']} vs field "
           f"{c['mean_kappa_field']:.5f} +- {c['std_kappa_field']:.5f}")

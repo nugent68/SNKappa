@@ -38,10 +38,11 @@ from snkappa.config import (Config, ClustersConfig, CosmologyConfig,
 from snkappa import catalog, clusters as clu
 from snkappa.batch import BatchEngine, ClusterField
 from snkappa.datalab import TapClient
-from snkappa.fitting import bootstrap_slope, two_component_slopes
+from snkappa.fitting import (bootstrap_slope, permutation_slopes,
+                             two_component_slopes)
 from snkappa.halos import HaloModel
 from snkappa.kappa import angular_sep_arcsec
-from snkappa.regions import build_regions
+from snkappa.regions import assign_regions, build_regions
 from snkappa.stellar import make_estimator
 
 T0 = time.time()
@@ -300,6 +301,14 @@ def main():
                          "(default: all)")
     ap.add_argument("--fb-masses", default="",
                     help="fb_masses.csv: per-galaxy logM* override")
+    ap.add_argument("--regions-file", default="",
+                    help="reuse this regions.csv (fixed region geometry "
+                         "and processing order, hence identical catalog "
+                         "queries and random sight lines) instead of "
+                         "regrouping the supernovae")
+    ap.add_argument("--stats-only", action="store_true",
+                    help="refit from the existing <stem>_kappa.csv in "
+                         "--outdir; the convergences are not recomputed")
     args = ap.parse_args()
     MSTAR_METHOD[0] = args.mstar_method
     FB_MASSES[0] = args.fb_masses
@@ -307,6 +316,14 @@ def main():
     stem = Path(args.hd).stem.replace("_hd", "")
     OUTDIR.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(20130901)
+    if args.stats_only:
+        prev = json.loads((OUTDIR / "fit_summary.json").read_text())
+        res = pd.read_csv(OUTDIR / f"{stem}_kappa.csv")
+        for c in ("clipped", "cluster_targeted"):
+            res[c] = res[c].astype(bool)
+        fit_stats(res, rng, stem, prev["n_deep_excluded"],
+                  prev["failures"], prev.get("n_dmu_clipped", 0))
+        return
     hd = pd.read_csv(args.hd)
     if "row_index" not in hd:
         hd["row_index"] = np.arange(len(hd))
@@ -317,10 +334,20 @@ def main():
     log(f"{len(hd)} SNe in ({Z_MIN}, {Z_SRC_MAX - 0.02}); "
         f"{n_deep} beyond (deep-tier, excluded)")
 
-    labels, reg = build_regions(hd.HOST_RA.to_numpy(),
-                                hd.HOST_DEC.to_numpy(),
-                                hd.zHD.to_numpy(), link_deg=0.5,
-                                min_n=2, z_min_singleton=0.2)
+    if args.regions_file:
+        reg = pd.read_csv(args.regions_file)
+        labels = assign_regions(hd.HOST_RA.to_numpy(),
+                                hd.HOST_DEC.to_numpy(), reg)
+        none = hd[labels < 0]
+        log(f"fixed regions from {args.regions_file}: "
+            f"{int((labels >= 0).sum())} SNe assigned, {len(none)} outside "
+            f"every region ({int((none.zHD >= 0.2).sum())} at z >= 0.2: "
+            f"{none[none.zHD >= 0.2].CID.tolist()[:10]})")
+    else:
+        labels, reg = build_regions(hd.HOST_RA.to_numpy(),
+                                    hd.HOST_DEC.to_numpy(),
+                                    hd.zHD.to_numpy(), link_deg=0.5,
+                                    min_n=2, z_min_singleton=0.2)
     hd["region"] = labels
     proc = reg[reg.process]
     skip = reg[~reg.process]
@@ -369,7 +396,13 @@ def main():
     res.to_csv(kappa_csv, index=False)
     log(f"saved {kappa_csv} ({len(res)} SNe; "
         f"{len(failures)} regions failed)")
+    fit_stats(res, rng, stem, n_deep, failures, N_CLIP[0])
 
+
+def fit_stats(res, rng, stem, n_deep, failures, n_clip):
+    """Slope fits on a finished catalog. Every fit carries a free
+    intercept per source-redshift bin (cells=zbin): hr is de-meaned in
+    those bins, so kappa must be projected onto them too."""
     # ---- fits (exclude clipped + cluster-targeted) ----------------------
     good = res[~res.clipped & ~res.cluster_targeted]
     summary = {"n_all": len(res), "n_good": len(good),
@@ -377,7 +410,8 @@ def main():
 
     def fit(d, label):
         b, e = bootstrap_slope(d.kappa_ext.to_numpy(), d.hr.to_numpy(),
-                               d.MUERR.to_numpy(), rng)
+                               d.MUERR.to_numpy(), rng,
+                               cells=d.zbin.to_numpy())
         log(f"{label:30s} N={len(d):4d} slope={b:+.2f}+-{e:.2f} "
             f"({abs(b)/e:.1f} sig) sig_k={d.kappa_ext.std():.4f}")
         return [b, e, len(d)]
@@ -390,12 +424,14 @@ def main():
             summary[f"slope_{s}"] = fit(d, f"  {s}")
     b_x, e_x = bootstrap_slope(good.dmu_pred.to_numpy(),
                                good.hr.to_numpy(),
-                               good.MUERR.to_numpy(), rng)
+                               good.MUERR.to_numpy(), rng,
+                               cells=good.zbin.to_numpy())
     summary["slope_dmu_exact"] = [b_x, e_x]
     log(f"exact-dmu fit: A = {b_x:+.3f} +- {e_x:.3f}")
     (bg, eg), (bc, ec) = two_component_slopes(
         good.kappa_gal_ext.to_numpy(), good.kappa_cl_ext.to_numpy(),
-        good.hr.to_numpy(), good.MUERR.to_numpy(), rng)
+        good.hr.to_numpy(), good.MUERR.to_numpy(), rng,
+        cells=good.zbin.to_numpy())
     summary["two_component"] = {"A_gal": [bg / SLOPE_TH,
                                           eg / abs(SLOPE_TH)],
                                 "A_cl": [bc / SLOPE_TH,
@@ -406,14 +442,7 @@ def main():
     # permutation null within z bins
     x, y, sig = (good.kappa_ext.to_numpy(), good.hr.to_numpy(),
                  good.MUERR.to_numpy())
-    zb = good.zbin.to_numpy()
-    idx_by = [np.flatnonzero(zb == u) for u in np.unique(zb)]
-    yp = y.copy()
-    perm = np.empty(2000)
-    for k in range(2000):
-        for idx in idx_by:
-            yp[idx] = y[rng.permutation(idx)]
-        perm[k] = np.polyfit(x, yp, 1, w=1.0 / sig)[0]
+    perm = permutation_slopes(x, y, sig, good.zbin.to_numpy(), 2000, rng)
     b0 = summary["slope_good"][0]
     summary["permutation"] = {
         "p_one_sided": max(float(np.mean(perm <= b0)), 1 / 2000),
@@ -458,14 +487,16 @@ def main():
     xj = np.concatenate([desg.kappa_ext, u3j.kappa_ext])
     yj = np.concatenate([desg.hr, u3j.hr])
     sj = np.concatenate([desg.MUERR, u3j.MUERR])
-    bj, ej = bootstrap_slope(xj, yj, sj, rng)
+    cj = np.concatenate([[f"DES|{z}" for z in desg.zbin],
+                         [f"{stem}|{z}" for z in u3j.zbin]])
+    bj, ej = bootstrap_slope(xj, yj, sj, rng, cells=cj)
     summary["joint_with_des"] = {
         "slope": [bj, ej], "n": len(xj),
         "A": [bj / SLOPE_TH, ej / abs(SLOPE_TH)]}
     log(f"JOINT DES+Union3: slope {bj:+.2f}+-{ej:.2f} "
         f"({abs(bj)/ej:.1f} sig) A = {bj/SLOPE_TH:.2f}+-"
         f"{ej/abs(SLOPE_TH):.2f} (N={len(xj)})")
-    summary["n_dmu_clipped"] = N_CLIP[0]
+    summary["n_dmu_clipped"] = n_clip
     (OUTDIR / "fit_summary.json").write_text(
         json.dumps(summary, indent=2, default=float))
     log(f"saved {OUTDIR/'fit_summary.json'}")

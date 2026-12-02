@@ -1,5 +1,77 @@
 # Changelog
 
+## 2026-12-02 — Cell fixed effects in every fit; Union3.1 adopted
+
+Two changes to the analysis, made together so the published numbers move
+once. The manuscript update is a separate Overleaf commit.
+
+**1. Free intercept per source-redshift cell.** The Hubble residuals are
+de-meaned within (compilation, Δz_s = 0.05) cells, but κ_ext was not, so
+every slope kept the between-cell variance of κ in its denominator (κ is
+zero-pointed on random sight lines, not on the SN sample) and was
+attenuated. Every fit now projects κ onto the same cells.
+- `snkappa/fitting.py`: `cells=` on `weighted_slope`, `bootstrap_slope`,
+  `two_component_slopes`, `gls_slope`; new `demean_cells`, `fe_coeffs`,
+  `permutation_slopes` (vectorised within-cell shuffle; residuals move,
+  weights stay, as before).
+- `snkappa/latent.py`: intercept free per bin, shrinkage toward the bin
+  mean.
+- Drivers and `mock_calibration.py`: `--stats-only` refits from an
+  existing catalogue; the κ catalogues are not recomputed by this change.
+- The mock had the same one-sided de-meaning in much smaller
+  (pixel, zbin) cells: A_mock(1.30′) 0.934 ± 0.081 → 1.081 ± 0.100;
+  λ_mock is a ratio and is unchanged (0.678 ± 0.088).
+- De-lensing scripts and the systematic budget read the measured
+  amplitudes instead of hard-coding them. `referee_tests.py` S5b gains a
+  paired bootstrap of the (cut − full) shift: +0.06 ± 0.19; the
+  random-subsample scatter (0.11) is not the error on that shift.
+
+**2. Union3.1.** `union3_prep.py` reads the Union3.1 light-curve fits and
+host masses (Hoyt et al. 2026, ApJ, 1012, 151; UNITY repo
+github.com/rubind/union3 @ 850dab2, see `data_union3/MANIFEST.txt`),
+applies the UNITY 1.8 selection (reproduces the published 2085 SNe) and
+uses its mass-step convention, p = Φ((log M − 10)/σ) with missing masses
+imputed at 10.0 ± 1.0.
+- Six SNe in the release carry RA in hours (2001gn, 2001go, 2001gq,
+  2001gy, 2001hb, Mingus); corrected in the script.
+- Tripp fit: α = 0.126, β = 2.58, mass step 0.049 mag (0.017 with the
+  earlier, placeholder-heavy mass column), HD rms 0.201 mag.
+- `union3_full.py --regions-file` fixes the region geometry and order;
+  with `SNKAPPA_TAP_OFFLINE=1` a cache miss is an error. Regression: the
+  previous input reproduces the previous catalogue to 1e-13. In the
+  Union3.1 catalogue 1095 sight lines are bit-identical, 134 have revised
+  redshifts (21 by > 0.005, all ESSENCE), one SN is new.
+- Accounting: 1378 at z > 0.1 → 6 beyond the grid → 73 isolated at
+  z < 0.2 → 69 fail coverage gates → 12 See-Change → 7 clipped → 1211.
+- Latent noise table carried over by sight line, 22 rows fresh
+  (`scripts/carry_latent_noise.py`).
+- Mass-swap variants rerun on Union3.1.
+
+**Results** (previous → now):
+- DES-SN5YR slope −1.75 ± 0.48, A = 0.81 ± 0.22, permutation
+  p = 2.3×10⁻⁴ (3.5σ). NOTE `paper_stats.json`, `delens_demo.json`,
+  `desi_impact.json`, `latent_robustness.json` and `moments_test.json`
+  had not been regenerated since 2026-08-01, i.e. before the deep-NIR
+  catalogue became fiducial; on that catalogue the previous method gives
+  −1.68 ± 0.45 (not the −1.71 ± 0.42 quoted), ΔΩ_M = −0.0003 (not
+  −0.002) and a DES-leg ΔΔχ² of +0.30 (not +0.4).
+- Union3.1 slope −2.17 ± 0.69 (N = 1211); Pantheon+ −2.60 ± 0.68, GLS
+  −2.77 ± 0.82.
+- JOINT (2917 sight lines) A = 0.881 ± 0.189 (was 0.824 ± 0.175);
+  permutation 10 of 10⁶, p = 1.0×10⁻⁵, 4.3σ (was 4 of 10⁶, 4.4σ).
+- Joint latent A = 1.28 ± 0.45 (stat) ± 0.29 (sys) (was 1.17 ± 0.44 ±
+  0.27); DES / Union3.1 / Pantheon+ 1.54 / 0.69 / 0.90.
+- z bins 0.98 ± 0.42 / 0.58 ± 0.29 / 1.21 ± 0.30 (χ² = 2.2 / 2,
+  p = 0.33).
+- Mass swaps, exact amplitude: FastSpecFit −0.003 / −0.052 / −0.027
+  (DES / Union3.1 / Pantheon+); FrankenBlast on the deep-NIR fields
+  +0.024 / −0.092 / −0.106.
+
+**Not regenerated:** `output/union3/desi_leg.json` (no generating
+script); `output/nir_video/improvement.json` (its pre-NIR inputs no
+longer exist); the DES robustness variants were refit from their
+existing catalogues; Pantheon+ distances are unchanged.
+
 ## 2026-09-24 — Editor pass on the accepted manuscript
 
 Language, length and references; no new analysis, no changed results.

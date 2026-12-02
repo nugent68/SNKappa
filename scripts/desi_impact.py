@@ -27,7 +27,7 @@ Published anchors (transcribed from arXiv:2503.14738, v2):
 
 Key caveats: diagonal SN covariance (no DES stat+syst matrix), Gaussian
 posterior, Om held at the combined best fit for the SN response, and the
-correction amplitude carries the measured A = 0.79 +- 0.20.
+correction amplitude carries the measured DES amplitude and its error.
 
 Run: .venv/bin/python scripts/desi_impact.py
 Writes output/des_full/desi_impact.json.
@@ -44,7 +44,10 @@ from scipy.stats import norm
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-A_HAT, A_ERR = 0.79, 0.20
+# the measured DES-SN5YR amplitude (make_figs.py), read rather than
+# hard-coded so the de-lensing correction follows the fit
+A_HAT, A_ERR = json.loads(
+    Path("output/des_full/paper_stats.json").read_text())["amplitude"]
 TH_HAT = np.array([-0.752, -0.86])   # DESI+CMB+DESY5 w0waCDM best fit
 SIG = np.array([0.057, 0.215])
 DCHI2_BASE = 21.0                    # their LCDM-rejection Delta-chi2

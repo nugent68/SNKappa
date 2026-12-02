@@ -50,7 +50,7 @@ from snkappa.config import (Config, ClustersConfig, CosmologyConfig,
                             OutputConfig, RandomsConfig, SourceConfig)
 from snkappa import catalog, clusters as clu
 from snkappa.batch import BatchEngine, ClusterField
-from snkappa.fitting import bootstrap_slope
+from snkappa.fitting import bootstrap_slope, demean_cells
 from snkappa.halos import HaloModel
 
 T0 = time.time()
@@ -135,7 +135,10 @@ def build_df(fg, rng, args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pixels", type=int, nargs="+", required=True)
+    ap.add_argument("--pixels", type=int, nargs="+")
+    ap.add_argument("--stats-only", action="store_true",
+                    help="refit from the existing mock_pairs[_variant].csv "
+                         "in --out; nothing is recomputed")
     ap.add_argument("--datadir", default="mockdata")
     ap.add_argument("--out", default="output/mock_dc2")
     ap.add_argument("--n-rand", type=int, default=200)
@@ -171,6 +174,15 @@ def main():
 
     datadir = Path(args.datadir)
     outdir = Path(args.out); outdir.mkdir(parents=True, exist_ok=True)
+    if args.stats_only:
+        suffix = f"_{args.variant}" if args.variant else ""
+        prev = json.loads((outdir / f"mock_summary{suffix}.json").read_text())
+        res = pd.read_csv(outdir / f"mock_pairs{suffix}.csv")
+        fit_stats(res, np.random.default_rng(prev["args"]["seed"]), outdir,
+                  suffix, prev["variant"], prev["args"])
+        return
+    if not args.pixels:
+        ap.error("--pixels is required unless --stats-only")
     rng = np.random.default_rng(args.seed)
     r_out = APERTURE_ARCMIN * 60.0
     rows = []
@@ -282,22 +294,33 @@ def main():
         res.loc[idx, "kt_demean"] -= res.loc[idx, "kt_demean"].mean()
     suffix = f"_{args.variant}" if args.variant else ""
     res.to_csv(outdir / f"mock_pairs{suffix}.csv", index=False)
+    fit_stats(res, rng, outdir, suffix, args.variant or "fiducial",
+              vars(args))
 
-    x = res.kappa_pred.to_numpy()
+
+def fit_stats(res, rng, outdir, suffix, variant, run_args):
+    """Closure fits on a finished mock table. The truth is de-meaned per
+    (pixel, zbin) cell like the Hubble residuals, so the prediction is
+    projected onto the same cells (free intercept per cell), exactly as
+    in the data fits."""
+    sn_noise = run_args["sn_noise"]
+    cells = (res.pixel.astype(str) + "|"
+             + res.zbin.round(3).astype(str)).to_numpy()
+    ones = np.ones(len(res))
+    x = demean_cells(res.kappa_pred.to_numpy(), ones, cells)
     yk = res.kt_demean.to_numpy()
-    ones = np.ones_like(x)
-    A_mock, eA = bootstrap_slope(x, yk, ones, rng)      # unweighted OLS
+    A_mock, eA = bootstrap_slope(res.kappa_pred.to_numpy(), yk, ones, rng,
+                                 cells=cells)           # unweighted OLS
     # DES-like fit: mu residuals with SN noise
     y_mu = SLOPE_TH * res.kappa_true.to_numpy() \
-        + rng.standard_normal(len(res)) * args.sn_noise
-    for _, idx in res.groupby(["pixel", "zbin"]).groups.items():
-        y_mu[res.index.get_indexer(idx)] -= y_mu[
-            res.index.get_indexer(idx)].mean()
-    b_sn, e_sn = bootstrap_slope(x, y_mu, np.full_like(x, args.sn_noise), rng)
+        + rng.standard_normal(len(res)) * sn_noise
+    b_sn, e_sn = bootstrap_slope(res.kappa_pred.to_numpy(), y_mu,
+                                 np.full(len(res), sn_noise), rng,
+                                 cells=cells)
 
     r2 = float(np.corrcoef(x, yk)[0, 1] ** 2)
     summary = {
-        "variant": args.variant or "fiducial", "args": vars(args),
+        "variant": variant, "args": run_args,
         "n_src": len(res),
         "A_mock_kappa": [A_mock, eA],
         "A_mock_desfit": [b_sn / SLOPE_TH, abs(e_sn / SLOPE_TH)],
@@ -309,7 +332,7 @@ def main():
         json.dumps(summary, indent=2, default=float))
     log("=" * 60)
     log(f"N={len(res)}  A_mock(kappa) = {A_mock:.3f} +- {eA:.3f}  r2={r2:.3f}")
-    log(f"DES-like fit (sigma={args.sn_noise} mag): "
+    log(f"DES-like fit (sigma={sn_noise} mag): "
         f"A = {b_sn/SLOPE_TH:.3f} +- {abs(e_sn/SLOPE_TH):.3f}")
     log(f"sig(kappa_pred)={x.std():.4f}  sig(kappa_true)={yk.std():.4f}")
     log(f"saved {outdir / f'mock_summary{suffix}.json'}")

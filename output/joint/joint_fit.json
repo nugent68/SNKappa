@@ -1,56 +1,56 @@
 {
-  "n_rows": 3564,
-  "n_unique": 2920,
+  "n_rows": 3562,
+  "n_unique": 2917,
   "rows_by_compilation": {
     "DES": 1450,
     "PantheonP": 901,
-    "Union3": 1213
+    "Union3": 1211
   },
   "shared_pairs": {
     "DESxUnion3": 106,
-    "Union3xPantheonP": 529,
+    "Union3xPantheonP": 530,
     "DESxPantheonP": 112
   },
   "residual_corr": {
-    "DESxUnion3": 0.6975256984665782,
-    "Union3xPantheonP": 0.8768013044837607,
+    "DESxUnion3": 0.7010052490977356,
+    "Union3xPantheonP": 0.8761299878683904,
     "DESxPantheonP": 0.8383764103939951
   },
   "joint_slope": [
-    -1.7889466625408146,
-    0.3806027406377888
+    -1.9124570458367325,
+    0.4109713681786501
   ],
   "A_joint": [
-    0.823840383465586,
-    0.17527403938905034
+    0.8807190169470183,
+    0.1892593092031055
   ],
   "joint_dmu_exact_A": [
-    0.7948037174427488,
-    0.16773834213873498
+    0.8504977425736889,
+    0.17956088768845022
   ],
   "joint_two_component": {
     "A_gal": [
-      0.8337212325000588,
-      0.2910812842890118
+      0.8395787826450404,
+      0.31689005380532526
     ],
     "A_cl": [
-      0.8195650331400631,
-      0.22007969655313697
+      0.8983917454349625,
+      0.2306774432871401
     ]
   },
-  "n_dedup": 2920,
-  "representative_sensitivity_slope_sd": 0.05531328813272496,
+  "n_dedup": 2917,
+  "representative_sensitivity_slope_sd": 0.06834122997145098,
   "stacked_gls_consistency": [
-    -1.8924354789634381,
-    0.36544643973570856
+    -1.8734971104637197,
+    0.3716732237062776
   ],
   "permutation": {
     "n_perm": 1000000,
-    "p_one_sided": 4e-06,
-    "n_exceeding": 4,
+    "p_one_sided": 1e-05,
+    "n_exceeding": 10,
     "p_is_upper_limit": false,
-    "z_from_measured_p": 4.465183915584823,
-    "null_sigma": 0.44263983311051514,
-    "z_equiv": 4.340823124157765
+    "z_from_measured_p": 4.264890793922825,
+    "null_sigma": 0.45926885111500343,
+    "z_equiv": 4.163620404903048
   }
 }

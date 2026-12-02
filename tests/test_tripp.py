@@ -32,8 +32,11 @@ def test_tripp_recovers_parameters():
     cov[:, 1, 1] = 1e-4
     cov[:, 2, 2] = 1e-6
 
+    # the step regressor is the probability of a high-mass host; with
+    # exactly known masses it is the sharp step used to build mB
     df = pd.DataFrame({"zHD": z, "x1": x1, "c": c, "mB": mB,
-                       "HOST_LOGMASS": mass, "sample": samples})
+                       "HOST_LOGMASS": mass, "sample": samples,
+                       "P_HIGH_MASS": (mass > 10.0).astype(float)})
     params, mu, muerr, pull = tripp_fit(df, cov, np.ones(n, dtype=bool))
     assert abs(params["alpha"] - a_t) < 0.02
     assert abs(params["beta"] - b_t) < 0.15
@@ -44,3 +47,23 @@ def test_tripp_recovers_parameters():
     hr = mu - cosmo.distmod(z).value
     assert abs(np.mean(hr)) < 0.01
     assert 0.85 < np.std(pull) < 1.15
+
+
+def test_union31_selection_and_ra_units():
+    """The Union3.1 release reproduces the published UNITY 1.8 selection
+    (2085 SNe), and the six right ascensions stored in hours are
+    converted. Skipped when the (gitignored) release files are absent."""
+    import sys
+    from pathlib import Path
+    import pytest
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent
+                           / "scripts"))
+    import union3_prep as up
+    if not (up.LCFITS / "SDSS.parquet").exists():
+        pytest.skip("Union3.1 light-curve fits not downloaded")
+    df, cov = up.load_inputs()
+    assert len(df) == 2085 and cov.shape == (2085, 3, 3)
+    gn = df[df.CID == "2001gn"].iloc[0]
+    assert abs(gn.HOST_RA - 210.50) < 0.01 and abs(gn.HOST_DEC - 5.08) < 0.01
+    assert df.P_HIGH_MASS.between(0, 1).all()
+    assert (df.HOST_LOGMASS_ERR > 0).all()

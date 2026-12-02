@@ -61,11 +61,16 @@ def main():
     y_raw = good.MU.to_numpy() - cosmo.distmod(good.zHD.to_numpy()).value
     rows = good.row_index.to_numpy().astype(int)
     C = load_cov(rows)
-    b_gls, e_gls = gls_slope(x, y_raw, C)
-    b_dgl, e_dgl = gls_slope(x, y_raw, np.diag(np.diag(C)))
+    # free intercept per source-redshift bin in every fit (for the GLS,
+    # the covariance-weighted projection onto the bins)
+    zb = good.zbin.to_numpy()
+    b_gls, e_gls = gls_slope(x, y_raw, C, cells=zb)
+    b_dgl, e_dgl = gls_slope(x, y_raw, np.diag(np.diag(C)), cells=zb)
     b_std, e_std = bootstrap_slope(x, good.hr.to_numpy(),
-                                   good.MUERR.to_numpy(), rng)
+                                   good.MUERR.to_numpy(), rng, cells=zb)
+    b_one, e_one = gls_slope(x, y_raw, C)
     out["slope_gls_fullcov"] = [b_gls, e_gls]
+    out["slope_gls_fullcov_single_intercept"] = [b_one, e_one]
     out["slope_gls_diag_of_cov"] = [b_dgl, e_dgl]
     out["slope_diag_binned_hr"] = [b_std, e_std]
     out["A_gls"] = [b_gls / SLOPE_TH, e_gls / abs(SLOPE_TH)]
@@ -92,13 +97,14 @@ def main():
     kk = 0.5 * (gp.kappa_ext.to_numpy() + gu.kappa_ext.to_numpy())
     out["kappa_cross_corr"] = float(np.corrcoef(
         gp.kappa_ext, gu.kappa_ext)[0, 1])
+    zm = gp.zbin.to_numpy()
     bp, ep = bootstrap_slope(kk, gp.hr.to_numpy(), gp.MUERR.to_numpy(),
-                             rng)
+                             rng, cells=zm)
     bu, eu = bootstrap_slope(kk, gu.hr.to_numpy(), gu.MUERR.to_numpy(),
-                             rng)
+                             rng, cells=zm)
     dhr = gp.hr.to_numpy() - gu.hr.to_numpy()
     sd = np.hypot(gp.MUERR, gu.MUERR).to_numpy()  # upper bound (shared LC)
-    bd, ed = bootstrap_slope(kk, dhr, sd, rng)
+    bd, ed = bootstrap_slope(kk, dhr, sd, rng, cells=zm)
     out["standardization_test"] = {
         "slope_pantheon_matched": [bp, ep],
         "slope_union3_matched": [bu, eu],
@@ -112,7 +118,9 @@ def main():
     # ---- 3. DESI trio closer --------------------------------------------
     zz = good.zHD.to_numpy()
     muerr = good.MUERR.to_numpy()
-    corr = 2.171 * 0.78 * x            # joint amplitude
+    a_joint = json.loads(Path("output/joint/joint_fit.json").read_text())[
+        "A_joint"][0]                  # measured joint amplitude
+    corr = 2.171 * a_joint * x
     eps = 1e-3
     J = np.empty((len(zz), 2))
     for j, dp in enumerate(([eps, 0], [0, eps])):
