@@ -124,7 +124,7 @@
     ],
     "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell",
     "error_convention": "all quoted errors are nonparametric bootstrap (2000 pair resamples), NOT fit covariance; the two differ here because MUERR overestimates the residual scatter (chi2/dof < 1), so the subsets do not combine by inverse-variance addition of the quoted errors",
-    "note": "the amplitude rises when the faint end is removed, opposite to the direction a selection-induced spurious signal requires. The excluded faint subset is reported for completeness only: the cut is made on apparent magnitude, which at fixed redshift is monotonic in the Hubble residual, so it conditions on the regression's own response and biases BOTH subset slopes toward zero. It cannot be read as a physical amplitude. The bias works against the observed shift, so the direction argument is conservative. See S5b_zcomplete for the same test cut on redshift alone.",
+    "note": "the amplitude rises when the faint end is removed. Selection on brightness truncates the response and so attenuates a real slope (it cannot create one), so a rise is the direction selection predicts. The excluded faint subset is reported for completeness only: the cut is made on apparent magnitude, which at fixed redshift is monotonic in the Hubble residual, so it conditions on the regression's own response and biases BOTH subset slopes toward zero. It cannot be read as a physical amplitude. See S5b_zcomplete for the same test cut on redshift alone.",
     "A_faint_only": [
       0.0019124590963131333,
       0.30688298373113965
@@ -469,6 +469,24 @@
     "dust_sigma": 0.206,
     "total_on_A_latent": 0.293,
     "a_latent": 1.165,
+    "note": "multiplicative budget (prediction terms evaluated at A = 0.79, i.e. as a fraction of the signal, plus the latent estimator's recovery bias) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
+  },
+  "R2_R3_budget_cluster_berkson": {
+    "components_at_A_0.79": {
+      "halo_chain": 0.1,
+      "cluster_mass": 0.06,
+      "w1_fallback": 0.03,
+      "mstar_calibration": 0.03,
+      "photoz": 0.02
+    },
+    "quadrature_at_A_0.79": 0.126,
+    "fractional_prediction": 0.1595,
+    "fractional_latent_estimator": 0.0814,
+    "fractional": 0.1791,
+    "rescaled_to_A_latent": 0.153,
+    "dust_sigma": 0.206,
+    "total_on_A_latent": 0.256,
+    "a_latent": 0.854,
     "note": "multiplicative budget (prediction terms evaluated at A = 0.79, i.e. as a fraction of the signal, plus the latent estimator's recovery bias) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
   }
 }

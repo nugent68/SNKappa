@@ -449,6 +449,15 @@
    "A_err": 0.3890556799669825,
    "mean_reliability": 0.8902073187668765
   },
+  "single_cluster_berkson": {
+   "A": 0.8634336094106789,
+   "A_err_post": 0.2135616217050674,
+   "A_err_boot": 0.20092498364332365,
+   "A_err_block": 0.21642590529837977,
+   "shared_noise_inflation": 1.0771478059820223,
+   "A_err": 0.230037432261576,
+   "mean_reliability": 0.9669636532347854
+  },
   "single_all_classical_bracket": {
    "A": 1.902226563979638,
    "A_err_post": 0.5245345250107134,
@@ -461,10 +470,10 @@
   "two_component": {
    "A_gal": 1.431284759778217,
    "A_gal_err": 0.540801017004088,
-   "A_gal_err_boot": 0.5305675690190236,
+   "A_gal_err_boot": 0.5058597558883765,
    "A_cl": 1.7019080466269159,
    "A_cl_err": 0.6022280450397409,
-   "A_cl_err_boot": 0.656203087362485,
+   "A_cl_err_boot": 0.6861508643189345,
    "corr": -0.06440896739121728
   },
   "mean_s2_classical": 2.6774115565404026e-05,
@@ -484,6 +493,15 @@
    "A_err": 0.6254937867976328,
    "mean_reliability": 0.9188666036640778
   },
+  "single_cluster_berkson": {
+   "A": 0.8253651711373062,
+   "A_err_post": 0.3264345389256832,
+   "A_err_boot": 0.28473301222544306,
+   "A_err_block": 0.3096607474597542,
+   "shared_noise_inflation": 1.087547752329379,
+   "A_err": 0.35501314909130394,
+   "mean_reliability": 0.9613670868335412
+  },
   "single_all_classical_bracket": {
    "A": 0.6224605284386533,
    "A_err_post": 0.8673330189616598,
@@ -496,10 +514,10 @@
   "two_component": {
    "A_gal": 0.2396444454712615,
    "A_gal_err": 0.6787948988203707,
-   "A_gal_err_boot": 0.5232700992993077,
+   "A_gal_err_boot": 0.5519559958174357,
    "A_cl": 0.8556044114185795,
    "A_cl_err": 1.3427821247844554,
-   "A_cl_err_boot": 1.1188210303021053,
+   "A_cl_err_boot": 1.085923449460311,
    "corr": 0.0012522032770380177
   },
   "mean_s2_classical": 1.3004863058600587e-05,
@@ -519,6 +537,15 @@
    "A_err": 0.8363206827121873,
    "mean_reliability": 0.9374344084313309
   },
+  "single_cluster_berkson": {
+   "A": 0.8188191056389464,
+   "A_err_post": 0.5087695641750287,
+   "A_err_boot": 0.24441157443035952,
+   "A_err_block": 0.28287778803157543,
+   "shared_noise_inflation": 1.1573829459217209,
+   "A_err": 0.5888412169802048,
+   "mean_reliability": 0.9694969320901782
+  },
   "single_all_classical_bracket": {
    "A": 1.435965129253889,
    "A_err_post": 1.3588802736625307,
@@ -531,10 +558,10 @@
   "two_component": {
    "A_gal": 0.7652056475499849,
    "A_gal_err": 1.0587562448997005,
-   "A_gal_err_boot": 0.520327710293324,
+   "A_gal_err_boot": 0.54669128107498,
    "A_cl": 0.7876378009765451,
    "A_cl_err": 1.2747662495643726,
-   "A_cl_err_boot": 0.4869425721360172,
+   "A_cl_err_boot": 0.4737755033250957,
    "corr": 0.010295171568688767
   },
   "mean_s2_classical": 9.144374096078509e-06,
@@ -1650,7 +1677,7 @@
    ],
    "cut": "drop SNe within 0.5 mag of the 95th-percentile mB faint envelope of their (compilation, dz=0.15) cell",
    "error_convention": "all quoted errors are nonparametric bootstrap (2000 pair resamples), NOT fit covariance; the two differ here because MUERR overestimates the residual scatter (chi2/dof < 1), so the subsets do not combine by inverse-variance addition of the quoted errors",
-   "note": "the amplitude rises when the faint end is removed, opposite to the direction a selection-induced spurious signal requires. The excluded faint subset is reported for completeness only: the cut is made on apparent magnitude, which at fixed redshift is monotonic in the Hubble residual, so it conditions on the regression's own response and biases BOTH subset slopes toward zero. It cannot be read as a physical amplitude. The bias works against the observed shift, so the direction argument is conservative. See S5b_zcomplete for the same test cut on redshift alone.",
+   "note": "the amplitude rises when the faint end is removed. Selection on brightness truncates the response and so attenuates a real slope (it cannot create one), so a rise is the direction selection predicts. The excluded faint subset is reported for completeness only: the cut is made on apparent magnitude, which at fixed redshift is monotonic in the Hubble residual, so it conditions on the regression's own response and biases BOTH subset slopes toward zero. It cannot be read as a physical amplitude. See S5b_zcomplete for the same test cut on redshift alone.",
    "A_faint_only": [
     0.0019124590963131333,
     0.30688298373113965
@@ -1995,6 +2022,24 @@
    "dust_sigma": 0.206,
    "total_on_A_latent": 0.293,
    "a_latent": 1.165,
+   "note": "multiplicative budget (prediction terms evaluated at A = 0.79, i.e. as a fraction of the signal, plus the latent estimator's recovery bias) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
+  },
+  "R2_R3_budget_cluster_berkson": {
+   "components_at_A_0.79": {
+    "halo_chain": 0.1,
+    "cluster_mass": 0.06,
+    "w1_fallback": 0.03,
+    "mstar_calibration": 0.03,
+    "photoz": 0.02
+   },
+   "quadrature_at_A_0.79": 0.126,
+   "fractional_prediction": 0.1595,
+   "fractional_latent_estimator": 0.0814,
+   "fractional": 0.1791,
+   "rescaled_to_A_latent": 0.153,
+   "dust_sigma": 0.206,
+   "total_on_A_latent": 0.256,
+   "a_latent": 0.854,
    "note": "multiplicative budget (prediction terms evaluated at A = 0.79, i.e. as a fraction of the signal, plus the latent estimator's recovery bias) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
   }
  },

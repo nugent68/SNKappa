@@ -9,6 +9,15 @@
     "A_err": 0.2990960417817513,
     "mean_reliability": 0.9114399987510445
   },
+  "joint_latent_cluster_berkson": {
+    "A": 0.8544578188275962,
+    "A_err_post": 0.1806009053342436,
+    "A_err_boot": 0.17009176258098668,
+    "A_err_block": 0.17600729917983837,
+    "shared_noise_inflation": 1.0347785013753097,
+    "A_err": 0.18688193416879278,
+    "mean_reliability": 0.9632202195173912
+  },
   "all_classical_bracket": 1.6268129031923468,
   "weighted_conditional_mean": [
     0.844817078923167,

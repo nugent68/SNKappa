@@ -29,14 +29,16 @@ from joint_fit import match_pairs
 OUT = Path("output/joint/joint_latent.json")
 
 
-def joint_frame():
-    """The deduplicated joint sample with its per-SN noise variances."""
+def joint_frame(cluster_scatter="classical"):
+    """The deduplicated joint sample with its per-SN noise variances
+    (cluster_scatter as in latent_fit.prep_arrays)."""
     frames = []
     for survey, tag in (("des", "DES"), ("union3", "Union3"),
                         ("pantheon", "PantheonP")):
         kcsv, ncsv, _ = survey_paths(survey)
         d = load_merged(kcsv, noise_csv=ncsv)
-        x, y, zbin, s2c, s2b, sig2y, _ = prep_arrays(d, afid=0.79)
+        x, y, zbin, s2c, s2b, sig2y, _ = prep_arrays(
+            d, afid=0.79, cluster_scatter=cluster_scatter)
         f = pd.DataFrame({"x": x, "y": y, "s2c": s2c, "s2b": s2b,
                           "sig2y": sig2y,
                           "zbin": [f"{tag}|{z}" for z in zbin],
@@ -100,7 +102,18 @@ def main():
     wcm = [bw / SLOPE_TH, ew / abs(SLOPE_TH)]
     print(f"  weighted fit, conditional-mean predictor: A = {wcm[0]:.3f} "
           f"+- {wcm[1]:.3f}")
+    # the other reading of the cluster richness-mass scatter: Berkson
+    rb = joint_frame(cluster_scatter="berkson")
+    fit_b = fit_amplitude(rb.x.to_numpy(), rb.s2c.to_numpy(),
+                          rb.zbin.to_numpy(), rb.y.to_numpy(),
+                          rb.sig2y.to_numpy(), rng=rng, n_boot=3000,
+                          s2_berk=rb.s2b.to_numpy(), blocks=sky_blocks(rb))
+    print(f"JOINT latent, cluster scatter as Berkson: A = {fit_b['A']:.3f} "
+          f"+- {fit_b['A_err']:.3f} (post {fit_b['A_err_post']:.3f} x "
+          f"{fit_b['shared_noise_inflation']:.2f}; <w> = "
+          f"{fit_b['mean_reliability']:.2f})")
     OUT.write_text(json.dumps({"n_unique": len(r), "joint_latent": fit,
+                               "joint_latent_cluster_berkson": fit_b,
                                "all_classical_bracket": allcl["A"],
                                "weighted_conditional_mean": wcm},
                               indent=2, default=float))

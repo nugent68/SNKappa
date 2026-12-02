@@ -272,17 +272,34 @@ def load_merged(csv_path="output/des_full/des_all_kappa.csv",
     return d.reset_index(drop=True)
 
 
-def prep_arrays(d, afid, delensed_weights=False):
-    """(x, y, zbin, s2_cl, s2_bk, sig2_y, rb) for the EIV fit."""
+def prep_arrays(d, afid, delensed_weights=False,
+                cluster_scatter="classical"):
+    """(x, y, zbin, s2_cl, s2_bk, sig2_y, rb) for the EIV fit.
+
+    cluster_scatter: how the richness-mass scatter of the cluster tier
+    enters. "classical": the catalogue mass is a noisy measurement that
+    scatters about the true mass, so the term attenuates the slope and
+    is corrected. "berkson": the catalogue mass is the mean true mass at
+    that richness -- the assumption under which the cluster prediction
+    itself is marginalized -- so the term only adds variance. The data
+    cannot tell these apart and the amplitude depends on the choice;
+    both are reported.
+    """
+    if cluster_scatter not in ("classical", "berkson"):
+        raise ValueError(f"cluster_scatter: {cluster_scatter}")
     zbin = d.zbin.to_numpy()
     # classical (shrinkage-driving) vs Berkson (residual-only) split.
     # The galaxy-tier Berkson variance is the variance of the convergence
     # over the full posterior P(log M_h | log M*) (plus photo-z and
     # concentration scatter): a fixed 0.18 dex Gaussian in log M_h is
     # ~2.4x too narrow for the massive galaxies that dominate kappa.
-    s2_cl = (d.rvar_gal_cl + d.rvar_cl_cl + d.var_zp).to_numpy()
-    s2_bk = (d.rvar_Tpost
-             + np.clip(d.rvar_cl_tot - d.rvar_cl_cl, 0, None)).to_numpy()
+    if cluster_scatter == "classical":
+        s2_cl = (d.rvar_gal_cl + d.rvar_cl_cl + d.var_zp).to_numpy()
+        s2_bk = (d.rvar_Tpost + np.clip(d.rvar_cl_tot - d.rvar_cl_cl,
+                                        0, None)).to_numpy()
+    else:
+        s2_cl = (d.rvar_gal_cl + d.var_zp).to_numpy()
+        s2_bk = (d.rvar_Tpost + d.rvar_cl_tot).to_numpy()
     # For scatter to be Berkson the predictor must be the conditional
     # MEAN convergence. The catalog value is an NFW profile at the
     # posterior-mean log M_h, which is not that mean (the profile is
@@ -327,6 +344,16 @@ def stage_fit(args):
         f"{single['A_err_boot']:.3f}, block {single['A_err_block']:.3f}; "
         f"<w> = {single['mean_reliability']:.2f})")
 
+    # the other reading of the cluster richness-mass scatter
+    xb, yb, zbb, s2c_b, s2b_b, sig2y_b, rbb = prep_arrays(
+        d, args.afid, cluster_scatter="berkson")
+    single_b = fit_amplitude(xb, s2c_b, zbb, yb, sig2y_b, rng=rng,
+                             n_boot=args.n_boot, rand_based_tau2=rbb,
+                             s2_berk=s2b_b, blocks=sky_blocks(d))
+    log(f"single, cluster scatter as Berkson: A = {single_b['A']:.3f} +- "
+        f"{single_b['A_err']:.3f} (<w> = "
+        f"{single_b['mean_reliability']:.2f})")
+
     # bracketing sensitivity: ALL MC variance treated as classical
     # (over-shrinks; upper bound on A)
     allcl = fit_amplitude(x, s2_all, zbin, y, sig2_y, rng=None,
@@ -349,7 +376,8 @@ def stage_fit(args):
         f"(posterior corr {two['corr']:+.2f})")
 
     out = {"n_sn": len(d), "afid": args.afid, "n_boot": args.n_boot,
-           "single": single, "single_all_classical_bracket": allcl,
+           "single": single, "single_cluster_berkson": single_b,
+           "single_all_classical_bracket": allcl,
            "two_component": two,
            "mean_s2_classical": float(s2_cl.mean()),
            "mean_s2_berkson": float(s2_bk.mean()),

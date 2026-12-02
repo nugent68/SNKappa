@@ -423,17 +423,17 @@ def s5_magbias(rep, kap, salt):
                                 "the subsets do not combine by "
                                 "inverse-variance addition of the "
                                 "quoted errors"),
-           "note": ("the amplitude rises when the faint end is removed, "
-                    "opposite to the direction a selection-induced "
-                    "spurious signal requires. The excluded faint "
+           "note": ("the amplitude rises when the faint end is removed. "
+                    "Selection on brightness truncates the response and "
+                    "so attenuates a real slope (it cannot create one), "
+                    "so a rise is the direction selection predicts. The "
+                    "excluded faint "
                     "subset is reported for completeness only: the cut "
                     "is made on apparent magnitude, which at fixed "
                     "redshift is monotonic in the Hubble residual, so "
                     "it conditions on the regression's own response "
                     "and biases BOTH subset slopes toward zero. It "
-                    "cannot be read as a physical amplitude. The bias "
-                    "works against the observed shift, so the "
-                    "direction argument is conservative. See "
+                    "cannot be read as a physical amplitude. See "
                     "S5b_zcomplete for the same test cut on redshift "
                     "alone.")}
     if len(f) > 50:
@@ -468,7 +468,12 @@ def s5_magbias(rep, kap, salt):
 
 
 def s5b_zcomplete(rep, kap, salt, dz=0.1, f_max=0.05, edge=0.5):
-    """Magnification-bias test cut on redshift alone (referee N2 iii).
+    """Selection test cut on redshift alone (referee N2 iii).
+
+    Detection near the flux limit selects on brightness, i.e. on the
+    regression's response, which attenuates the slope; it does not
+    mimic a lensing signal. Refitting where the samples are complete
+    should therefore give an equal or LARGER amplitude.
 
     S5 conditions on apparent magnitude, hence on the regression's own
     response. This variant instead finds, for each compilation, the
@@ -786,14 +791,19 @@ def main():
     }
     dj = res["S3_dust"].get("joint", {})
     if dj:
-        a_lat = json.loads(Path("output/joint/joint_latent.json")
-                           .read_text())["joint_latent"]["A"]
+        jl = json.loads(Path("output/joint/joint_latent.json")
+                        .read_text())
+        a_lat = jl["joint_latent"]["A"]
         rec = json.loads(Path("output/joint/latent_recovery.json")
                          .read_text())
         est = max(abs(s_["A_mean"] - 1.0) for s_ in rec["simulations"]
                   if s_["a_true"] == 1.0)
         res["R2_R3_budget"] = budget(abs(dj["implied_delta_A"][1]), a_lat,
                                      est)
+        if "joint_latent_cluster_berkson" in jl:
+            res["R2_R3_budget_cluster_berkson"] = budget(
+                abs(dj["implied_delta_A"][1]),
+                jl["joint_latent_cluster_berkson"]["A"], est)
     OUT.write_text(json.dumps(res, indent=2, default=float))
 
     j = res["S3_dust"].get("joint", {})

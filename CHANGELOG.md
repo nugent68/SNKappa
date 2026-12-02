@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-02 — Latent amplitude bracketed over the cluster mass-error model; selection sign
+
+- **Cluster richness–mass scatter read two ways**
+  (`latent_fit.prep_arrays(cluster_scatter=)`). The noise model called it
+  classical (the catalogue mass is a noisy measurement), while the cluster
+  prediction is marginalized over it as if the catalogue mass were the mean
+  true mass at that richness, which is the Berkson assumption. The data
+  cannot choose and the latent amplitude depends on it:
+  - classical: joint 1.17 ± 0.30 (stat) ± 0.29 (sys); DES / Union3.1 /
+    Pantheon+ 1.33 ± 0.39 / 0.71 ± 0.63 / 0.78 ± 0.84;
+  - Berkson: joint 0.85 ± 0.19 (stat) ± 0.26 (sys); 0.86 ± 0.23 /
+    0.83 ± 0.36 / 0.82 ± 0.59.
+  The weighted fit against the same predictor is 0.85 ± 0.18, so the
+  latent correction above it is almost entirely the cluster term. Both
+  are reported; neither is "the" measurement. λ_mock and the mock-corrected
+  1.30 ± 0.33 assume the classical reading (the mock's noise is classical
+  by construction). Other splits tried: zero-point variance dropped from
+  the classical term, no change; half of the classical variance moved to
+  Berkson, 1.06; half of Berkson moved to classical, 1.46.
+- **Selection near the flux limit attenuates the slope; it does not mimic
+  a signal.** Detection selects on brightness, the regression's response,
+  and truncating the response shallows a real slope and cannot create
+  one. The manuscript and the notes in `referee_tests.py` said the
+  opposite. The redshift-complete refit (0.94 ± 0.27 against 0.88 ± 0.19;
+  +0.06 ± 0.19) moves the way attenuation predicts, without significance.
+- Checks run for the same review, no change to results: a third
+  permutation null that shuffles standardized residuals with errors and κ
+  in place gives 0 of 10⁶ and a null width of 5.1σ (within-cell
+  corr(κ, MUERR) = −0.03); fitting κ jointly with x₁, c and p_high moves
+  the Union3.1 slope by +0.010 ± 0.096.
+
 ## 2026-12-02 — Latent regression: posterior noise model, calibrated error
 
 Prompted by the review of the Union3.1 draft: the latent fit is now
