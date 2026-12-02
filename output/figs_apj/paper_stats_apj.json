@@ -425,6 +425,15 @@
    "z_from_measured_p": 4.264890793922825,
    "null_sigma": 0.45926885111500343,
    "z_equiv": 4.163620404903048
+  },
+  "permutation_paired": {
+   "n_perm": 1000000,
+   "p_one_sided": 1e-06,
+   "n_exceeding": 0,
+   "p_is_upper_limit": true,
+   "z_from_measured_p": 4.753424308822899,
+   "null_sigma": 0.38167063439029947,
+   "z_equiv": 5.028392082073349
   }
  },
  "latent_des": {

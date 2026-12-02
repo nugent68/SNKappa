@@ -72,19 +72,44 @@ def fe_coeffs(X, y, sigma, cells):
     return beta
 
 
-def permutation_slopes(x, y, sigma, cells, n_perm, rng, batch=1000):
-    """Null distribution of the cell-fixed-effects slope: y is shuffled
-    among supernovae within each cell while x and the weights stay in
-    place (the spatial structure of kappa is preserved). Returns the
-    n_perm null slopes."""
+def permutation_slopes(x, y, sigma, cells, n_perm, rng, batch=1000,
+                       paired=False):
+    """Null distribution of the cell-fixed-effects slope under shuffles
+    within each cell. Returns the n_perm null slopes.
+
+    paired=False: y is shuffled among supernovae while x and the weights
+    stay in place (the spatial structure of kappa is preserved). Where
+    the uncertainties differ within a cell this moves residuals onto
+    weights that are not theirs, which widens the null: conservative.
+
+    paired=True: each residual moves together with its own uncertainty,
+    i.e. x is shuffled against fixed (y, sigma) pairs. This is the exact
+    permutation test of "x independent of (y, sigma) within cells".
+    """
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     w = 1.0 / np.asarray(sigma, dtype=float) ** 2
     codes = cell_codes(cells)
     sw = np.bincount(codes, w)
-    xd = x - (np.bincount(codes, w * x) / sw)[codes]
     order = np.argsort(codes, kind="stable")
     cs = codes[order].astype(float)
+    if paired:
+        yd = y - (np.bincount(codes, w * y) / sw)[codes]
+        ws, xs = w[order], x[order]
+        wy = (w * yd)[order]
+        starts = np.flatnonzero(np.r_[True, np.diff(codes[order]) != 0])
+        out = np.empty(n_perm)
+        for k0 in range(0, n_perm, batch):
+            nb = min(batch, n_perm - k0)
+            idx = np.argsort(cs[None, :] + rng.random((nb, cs.size)), axis=1)
+            xp = xs[idx]
+            # sum_w xd yd = sum_w x yd (yd is weighted-mean-free per cell);
+            # sum_w xd^2 = sum_w x^2 - sum_cells (sum_w x)^2 / W_cell
+            swx = np.add.reduceat(xp * ws[None, :], starts, axis=1)
+            den = (xp * xp) @ ws - (swx * swx / sw[None, :]).sum(axis=1)
+            out[k0:k0 + nb] = (xp @ wy) / den
+        return out
+    xd = x - (np.bincount(codes, w * x) / sw)[codes]
     ys = y[order]
     g = (w * xd)[order] / np.sum(w * xd * xd)
     out = np.empty(n_perm)

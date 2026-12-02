@@ -51,6 +51,14 @@ model. The weighted fits and the κ catalogues are unchanged.
 **Caveat:** the conditional-mean correction uses the wide-field mass
 estimator everywhere and is approximate in the deep-NIR fields.
 
+**Permutation null with weights carried** (`permutation_slopes(paired=
+True)`, `joint_fit.py`): the published null shuffles residuals while the
+weights stay in place, which widens it where errors differ within a
+cell. Shuffling κ against fixed (residual, error) pairs, the exact test,
+gives 0 of 10⁶ beyond the data (p < 10⁻⁶) and a null width of 5.0σ,
+against 10 of 10⁶ (4.3σ) for the published null. The paper keeps the
+conservative 4.3σ and reports both.
+
 ## 2026-12-02 — Cell fixed effects in every fit; Union3.1 adopted
 
 Two changes to the analysis, made together so the published numbers move

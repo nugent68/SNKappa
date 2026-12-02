@@ -225,6 +225,19 @@ def main():
         f"(z {'=' if n_exceed else '>'} {z_from_p:.2f}); "
         f"null sigma = {perm.std():.3f} gives z = {z_perm:.2f}")
 
+    # the same test with each residual carried with its own uncertainty
+    # (kappa shuffled against fixed (residual, error) pairs): the exact
+    # permutation test; the null above is wider, hence conservative
+    perm2 = permutation_slopes(rep.kappa_ext.to_numpy(), rep.hr.to_numpy(),
+                               rep.MUERR.to_numpy(), key, N_PERM, rng,
+                               paired=True)
+    n_exc2 = int(np.sum(perm2 <= b))
+    p2 = max(n_exc2 / N_PERM, 1.0 / N_PERM)
+    z2 = float(abs(b - perm2.mean()) / perm2.std())
+    log(f"permutation, residuals carried with their errors: {n_exc2}/"
+        f"{N_PERM} beat the data -> p {'=' if n_exc2 else '<'} {p2:.1e}; "
+        f"null sigma = {perm2.std():.3f} gives z = {z2:.2f}")
+
     out = {
         "n_rows": n, "n_unique": n_unique,
         "rows_by_compilation": {k: int(v) for k, v in
@@ -248,6 +261,12 @@ def main():
                         "z_from_measured_p": z_from_p,
                         "null_sigma": float(perm.std()),
                         "z_equiv": z_perm},
+        "permutation_paired": {"n_perm": N_PERM, "p_one_sided": p2,
+                               "n_exceeding": n_exc2,
+                               "p_is_upper_limit": bool(n_exc2 == 0),
+                               "z_from_measured_p": float(_st.norm.isf(p2)),
+                               "null_sigma": float(perm2.std()),
+                               "z_equiv": z2},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=2, default=float))

@@ -176,3 +176,29 @@ def test_permutation_slopes_matches_loop():
     # constant-within-cell y is invariant under within-cell shuffles
     yc = cells.astype(float)
     assert np.allclose(permutation_slopes(x, yc, sigma, cells, 5, rng), 0.0)
+
+
+def test_paired_permutation_matches_loop_and_is_narrower():
+    """Shuffling kappa against fixed (residual, error) pairs reproduces
+    the explicit loop, and with unequal errors its null is narrower than
+    the one that leaves the weights in place."""
+    from snkappa.fitting import permutation_slopes
+    rng = np.random.default_rng(8)
+    n, ncell = 900, 6
+    cells = rng.integers(0, ncell, n)
+    sigma = np.exp(rng.normal(np.log(0.15), 0.6, n))    # strongly unequal
+    x = rng.normal(0, 0.008, n)
+    y = sigma * rng.standard_normal(n)                  # null: no slope
+    paired = permutation_slopes(x, y, sigma, cells, 3000, rng, batch=500,
+                                paired=True)
+    plain = permutation_slopes(x, y, sigma, cells, 3000, rng, batch=500)
+    groups = [np.flatnonzero(cells == c) for c in np.unique(cells)]
+    loop = np.empty(1500)
+    xp = x.copy()
+    for k in range(1500):
+        for g in groups:
+            xp[g] = x[rng.permutation(g)]
+        loop[k] = weighted_slope(xp, y, sigma, cells=cells)[0]
+    assert abs(paired.std() / loop.std() - 1) < 0.08
+    assert abs(paired.mean()) < 4 * paired.std() / np.sqrt(3000)
+    assert paired.std() < 0.85 * plain.std()
