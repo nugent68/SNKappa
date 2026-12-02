@@ -6,7 +6,7 @@ output/figs_apj/paper_stats_apj.json — every number the ApJ manuscript
 quotes, drawn from the tracked artifacts (never recomputed from
 scratch except the cheap pair matches for F5/F6).
 
-F1 slope triptych (DES / Union3 / Pantheon+)     F5 cross-pipeline kappa
+F1 slope triptych (DES / Union3.1 / Pantheon+)     F5 cross-pipeline kappa
 F2 zero point + sigma_kappa(z)                   F6 standardization test
 F3 grand amplitude forest                        F7 DESI DR2 trio
 F4 two-tier DeltaSigma closure
@@ -51,7 +51,7 @@ def load_catalogs():
     pp = pd.read_csv("output/pantheon/pantheon_kappa.csv")
     pp = pp[~pp.clipped.astype(bool)
             & ~pp.cluster_targeted.astype(bool)].copy()
-    return {"DES-SN5YR": des, "Union3": u3, "Pantheon+": pp}
+    return {"DES-SN5YR": des, "Union3.1": u3, "Pantheon+": pp}
 
 
 def match(a, b):
@@ -77,7 +77,7 @@ def match(a, b):
 def f1_triptych(cats, stats):
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), sharey=True)
     slopes = {"DES-SN5YR": stats["des"]["slope_good"],
-              "Union3": stats["union3"]["slope_good"],
+              "Union3.1": stats["union3"]["slope_good"],
               "Pantheon+": stats["pantheon"]["slope_good"]}
     for ax, (name, d) in zip(axes, cats.items()):
         x, y = d.kappa_ext.to_numpy(), d.hr.to_numpy()
@@ -138,6 +138,10 @@ def f3_forest(stats):
     S = abs(SLOPE_TH)
 
     def add(lbl, sl, cls):
+        # a subsample with no kappa spread inside the redshift cells
+        # (e.g. the low-z Pantheon+ SDSS SNe) is unconstrained; skip it
+        if cls == "sub" and sl[1] / S > 5.0:
+            return
         rows.append((lbl, sl[0] / SLOPE_TH, sl[1] / S, cls))
 
     ds = stats["des"]
@@ -149,7 +153,7 @@ def f3_forest(stats):
         k = f"slope_{s}"
         if k in u3:
             add(f"U3 {s}", u3[k][:2], "sub")
-    add("Union3", u3["slope_good"], "main")
+    add("Union3.1", u3["slope_good"], "main")
     pp = stats["pantheon"]
     for s in ("SDSS", "PS1MD", "DES", "SNLS"):
         k = f"slope_{s}"
@@ -175,7 +179,7 @@ def f3_forest(stats):
         if v:
             rows.append((lbl, v["A"][0], v["A"][1], "zbin"))
     j = stats["joint"]
-    rows.append(("JOINT (2920 sightlines)", j["A_joint"][0],
+    rows.append((f"JOINT ({j['n_dedup']} sightlines)", j["A_joint"][0],
                  j["A_joint"][1], "joint"))
 
     fig, ax = plt.subplots(figsize=(4.2, 0.28 * len(rows) + 1.2))
@@ -267,7 +271,7 @@ def f4_closure():
 
 
 def f5_f6_pairs(cats):
-    u3, pp = cats["Union3"], cats["Pantheon+"]
+    u3, pp = cats["Union3.1"], cats["Pantheon+"]
     des = cats["DES-SN5YR"]
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8))
     ax = axes[0]
