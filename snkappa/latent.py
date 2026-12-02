@@ -37,9 +37,14 @@ independent, justified by the measured cross-correlation r = 0.015):
                        B_g^2 v_gi + B_c^2 v_ci + sigma_i^2)
 
 alpha_b is profiled analytically (a weighted mean per bin); A posteriors are
-evaluated on a grid with a flat prior; quoted errors are the posterior
-std with an outer bootstrap over supernovae (which re-estimates tau_b)
-added in quadrature.
+evaluated on a grid with a flat prior. The quoted error is the posterior
+standard deviation, which simulations on the real design show to be
+calibrated (scripts/latent_recovery.py), multiplied by the ratio of the
+spatial-block to the independent bootstrap scatter when sky blocks are
+given: prediction noise shared by neighbouring sight lines (overlapping
+apertures) is not in the likelihood, and that ratio measures what it adds.
+A bootstrap term must NOT be added in quadrature to the posterior width:
+both estimate the same sampling scatter.
 """
 
 from __future__ import annotations
@@ -141,19 +146,24 @@ def _posterior_moments(grid, logl):
 
 
 def fit_amplitude(x, s2, zbin, y, sig2_y, rng=None, n_boot=200,
-                  grid=None, rand_based_tau2=None, s2_berk=None):
-    """Posterior mean/err of A (flat prior), with bootstrap tau_b noise.
+                  grid=None, rand_based_tau2=None, s2_berk=None,
+                  blocks=None):
+    """Posterior mean/err of A (flat prior).
 
     s2 = classical noise variance (drives shrinkage); s2_berk = Berkson
-    variance (adds to the residual only). Returns dict with A, A_err
-    (posterior std and bootstrap added in quadrature), and the mean
-    reliability <w>.
+    variance (adds to the residual only). blocks = one spatial-block label
+    per supernova. Returns dict with A, A_err_post (posterior std), A_err
+    (A_err_post times the block/independent bootstrap ratio when blocks
+    and rng are given, floored at 1; A_err_post otherwise), the two
+    bootstrap scatters as diagnostics, and the mean reliability <w>.
     """
     x = np.asarray(x, float); s2 = np.asarray(s2, float)
     y = np.asarray(y, float); sig2_y = np.asarray(sig2_y, float)
     zbin = np.asarray(zbin)
     sb = 0.0 if s2_berk is None else np.asarray(s2_berk, float)
-    grid = np.linspace(-1.0, 3.0, 401) if grid is None else grid
+    # wide enough that the flat prior never truncates a per-compilation
+    # posterior (sigma up to ~0.8)
+    grid = np.linspace(-4.0, 6.0, 1001) if grid is None else grid
 
     codes = bin_codes(zbin)
     x = center_in_bins(x, codes)
@@ -163,24 +173,35 @@ def fit_amplitude(x, s2, zbin, y, sig2_y, rng=None, n_boot=200,
                      for a in grid])
     A, sA = _posterior_moments(grid, logl)
 
-    boot_sd = 0.0
+    boot_sd = block_sd = 0.0
+    inflation = 1.0
     if rng is not None and n_boot:
         n = x.size
-        boots = np.empty(n_boot)
         sb_arr = np.broadcast_to(sb, x.shape)
-        for k in range(n_boot):
-            i = rng.integers(0, n, n)
+
+        def refit(i):
             ci = bin_codes(codes[i])
             xi = center_in_bins(x[i], ci)
             t2 = bin_tau2(xi, s2[i], zbin[i], rand_based_tau2)
             ll = np.array([loglike_amplitude(a, xi, s2[i], t2, y[i],
                                              sig2_y[i], sb_arr[i], ci)
                            for a in grid])
-            boots[k] = _posterior_moments(grid, ll)[0]
-        boot_sd = float(boots.std())
+            return _posterior_moments(grid, ll)[0]
+
+        boot_sd = float(np.std([refit(rng.integers(0, n, n))
+                                for _ in range(n_boot)]))
+        if blocks is not None:
+            bid = np.unique(np.asarray(blocks), return_inverse=True)[1]
+            members = [np.flatnonzero(bid == u) for u in range(bid.max() + 1)]
+            block_sd = float(np.std([
+                refit(np.concatenate([members[j] for j in rng.integers(
+                    0, len(members), len(members))]))
+                for _ in range(n_boot)]))
+            inflation = max(1.0, block_sd / boot_sd) if boot_sd > 0 else 1.0
 
     return {"A": A, "A_err_post": sA, "A_err_boot": boot_sd,
-            "A_err": float(np.hypot(sA, boot_sd)),
+            "A_err_block": block_sd, "shared_noise_inflation": inflation,
+            "A_err": float(sA * inflation),
             "mean_reliability": float(np.mean(tau2 / (tau2 + s2)))}
 
 
@@ -197,7 +218,7 @@ def fit_two_component(xg, s2g, xc, s2c, zbin, y, sig2_y, rng=None,
     zbin = np.asarray(zbin)
     sbg = 0.0 if s2g_berk is None else np.asarray(s2g_berk, float)
     sbc = 0.0 if s2c_berk is None else np.asarray(s2c_berk, float)
-    grid = np.linspace(-1.0, 3.0, 161) if grid is None else grid
+    grid = np.linspace(-4.0, 6.0, 201) if grid is None else grid
 
     codes = bin_codes(zbin)
     xg = center_in_bins(xg, codes)
@@ -241,6 +262,8 @@ def fit_two_component(xg, s2g, xc, s2c, zbin, y, sig2_y, rng=None,
             bc[k] = np.sum(coarse * pb.sum(axis=0))
         boot_g = float(bg.std()); boot_c = float(bc.std())
 
-    return {"A_gal": Ag, "A_gal_err": float(np.hypot(sg, boot_g)),
-            "A_cl": Ac, "A_cl_err": float(np.hypot(sc, boot_c)),
+    # errors are the posterior widths (see the module docstring); the
+    # bootstrap scatters are kept as diagnostics only
+    return {"A_gal": Ag, "A_gal_err": sg, "A_gal_err_boot": boot_g,
+            "A_cl": Ac, "A_cl_err": sc, "A_cl_err_boot": boot_c,
             "corr": cov / (sg * sc) if sg * sc > 0 else 0.0}

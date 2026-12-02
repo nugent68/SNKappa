@@ -1,5 +1,56 @@
 # Changelog
 
+## 2026-12-02 — Latent regression: posterior noise model, calibrated error
+
+Prompted by the review of the Union3.1 draft: the latent fit is now
+specified, validated, and uses a noise model consistent with the halo
+model. The weighted fits and the κ catalogues are unchanged.
+
+- **Halo-posterior Monte Carlo** (`scripts/berkson_calibration.py`,
+  `montecarlo.mc_kappa_raw(smhm_draw=)`): per sight line, the mean and
+  variance of the galaxy-tier convergence over the full posterior
+  P(log M_h | log M*) plus concentration scatter, against the point
+  prediction, with common random numbers. The posterior is 0.1 dex wide
+  at log M* = 10 and 0.4–0.5 dex above 11; the noise Monte Carlo drew a
+  fixed 0.18 dex.
+  - The point prediction (NFW at the posterior-mean log M_h) is below
+    the conditional mean: galaxy-tier slope ×1.057 ± 0.036 (DES 1.05,
+    Union3.1 1.09, Pantheon+ 1.09).
+  - The galaxy-tier Berkson variance is 2.4× larger with the posterior.
+- **Latent fit** (`latent_fit.prep_arrays`): predictor = κ_ext +
+  (posterior mean − point value); galaxy Berkson variance from the
+  posterior draws. Amplitude grid widened to [−4, 6] (the old [−1, 3]
+  clipped the Union3.1 and Pantheon+ posteriors by 0.01–0.02).
+- **Error** (`snkappa/latent.py`): the posterior standard deviation.
+  The earlier posterior (+) bootstrap double-counted (83–88% coverage in
+  simulation). Multiplied by the block/independent bootstrap ratio where
+  that exceeds one: 0.92–1.03 over five seeds of 1000 resamples for the
+  joint fit, i.e. no measurable shared-noise inflation (1.01 in the
+  tracked run; 400 resamples are too few to see this).
+- **Recovery test** (`scripts/latent_recovery.py`, simulations on the
+  real design): A = 0 recovered within 0.02; A = 1 recovered as 0.995,
+  0.959 and 1.081 (each ± 0.011) for Gaussian, reshuffled-empirical and
+  sight-line-matched latent distributions; posterior coverage 65–71%
+  (1σ), 92–97% (2σ). The 8.1% offset enters the systematic budget
+  (`referee_tests.budget`): 16% → 18% multiplicative.
+
+**Results**
+- Joint latent A = 1.17 ± 0.30 (stat) ± 0.29 (sys) (was 1.28 ± 0.45 ±
+  0.29). DES / Union3.1 / Pantheon+: 1.33 ± 0.39 / 0.71 ± 0.63 /
+  0.78 ± 0.84.
+- Weighted fit against the conditional-mean predictor: 0.85 ± 0.18
+  (0.88 ± 0.19 against the catalogue prediction, unchanged).
+- All noise treated as classical: joint 1.63 (+40%), DES 1.90.
+- The mock's A_mock = 1.08 ± 0.10 is measured against the point
+  prediction; ~4% of it is the conditional-mean term, leaving a
+  diffuse-mass correction of −0.04 ± 0.11 on A.
+- Exact vs. linear prediction: −3.4% = −2.1% (κ²) − 0.6% (shear) − 0.8%
+  (cross term from zero-pointing the magnitude of the raw sums); the
+  earlier "1.4% shear" was the last two together.
+
+**Caveat:** the conditional-mean correction uses the wide-field mass
+estimator everywhere and is approximate in the deep-NIR fields.
+
 ## 2026-12-02 — Cell fixed effects in every fit; Union3.1 adopted
 
 Two changes to the analysis, made together so the published numbers move

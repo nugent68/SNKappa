@@ -236,14 +236,34 @@ def survey_paths(survey):
             o / "latent_fit.json")
 
 
+BLOCK_DEG = 0.5   # spatial blocks >= 2x the aperture radius
+
+
+def sky_blocks(d, block_deg=BLOCK_DEG):
+    """One spatial-block label per supernova (for the block bootstrap)."""
+    return (np.floor(d.HOST_RA.to_numpy() / block_deg) * 10000
+            + np.floor(d.HOST_DEC.to_numpy() / block_deg))
+
+
 def load_merged(csv_path="output/des_full/des_all_kappa.csv",
-                prob_cut=0.9, noise_csv=None):
-    """Catalog merged with the per-SN noise table; P(Ia) cut plus the
-    clipped / cluster-targeted exclusions where those columns exist."""
+                prob_cut=0.9, noise_csv=None, posterior_csv=None):
+    """Catalog merged with the per-SN noise table and the halo-posterior
+    Monte Carlo (scripts/berkson_calibration.py); P(Ia) cut plus the
+    clipped / cluster-targeted exclusions where those columns exist.
+
+    posterior_csv defaults to berkson_calibration.csv beside the noise
+    table. It supplies, per sight line, the mean and variance of the
+    galaxy-tier convergence over the full halo-mass posterior."""
     res = pd.read_csv(csv_path)
-    noise = pd.read_csv(noise_csv if noise_csv is not None else NOISE_CSV)
+    noise_csv = Path(noise_csv if noise_csv is not None else NOISE_CSV)
+    noise = pd.read_csv(noise_csv)
+    post = pd.read_csv(posterior_csv if posterior_csv is not None
+                       else noise_csv.parent / "berkson_calibration.csv")
+    for t in (res, noise, post):
+        t["CID"] = t.CID.astype(str)
     d = res.merge(noise[["CID", "rvar_gal_cl", "rvar_gal_tot",
                          "rvar_cl_cl", "rvar_cl_tot", "var_zp"]], on="CID")
+    d = d.merge(post[["CID", "P", "Tpost", "rvar_Tpost"]], on="CID")
     d = d[d.PROBIA > prob_cut]
     if "clipped" in d:
         d = d[~d.clipped.astype(bool)]
@@ -255,11 +275,21 @@ def load_merged(csv_path="output/des_full/des_all_kappa.csv",
 def prep_arrays(d, afid, delensed_weights=False):
     """(x, y, zbin, s2_cl, s2_bk, sig2_y, rb) for the EIV fit."""
     zbin = d.zbin.to_numpy()
-    # classical (shrinkage-driving) vs Berkson (residual-only) split
+    # classical (shrinkage-driving) vs Berkson (residual-only) split.
+    # The galaxy-tier Berkson variance is the variance of the convergence
+    # over the full posterior P(log M_h | log M*) (plus photo-z and
+    # concentration scatter): a fixed 0.18 dex Gaussian in log M_h is
+    # ~2.4x too narrow for the massive galaxies that dominate kappa.
     s2_cl = (d.rvar_gal_cl + d.rvar_cl_cl + d.var_zp).to_numpy()
-    s2_bk = (np.clip(d.rvar_gal_tot - d.rvar_gal_cl, 0, None)
+    s2_bk = (d.rvar_Tpost
              + np.clip(d.rvar_cl_tot - d.rvar_cl_cl, 0, None)).to_numpy()
-    x = d.kappa_ext.to_numpy()
+    # For scatter to be Berkson the predictor must be the conditional
+    # MEAN convergence. The catalog value is an NFW profile at the
+    # posterior-mean log M_h, which is not that mean (the profile is
+    # nonlinear in mass), so the per-sight-line difference between the
+    # posterior mean (Tpost) and the point value (P) is added here. The
+    # cluster tier is already marginalized in the catalog.
+    x = (d.kappa_ext + (d.Tpost - d.P)).to_numpy()
     y = d.hr.to_numpy()
 
     muerr2 = d.MUERR.to_numpy() ** 2
@@ -290,9 +320,11 @@ def stage_fit(args):
 
     single = fit_amplitude(x, s2_cl, zbin, y, sig2_y, rng=rng,
                            n_boot=args.n_boot, rand_based_tau2=rb,
-                           s2_berk=s2_bk)
+                           s2_berk=s2_bk, blocks=sky_blocks(d))
     log(f"single: A = {single['A']:.3f} +- {single['A_err']:.3f} "
-        f"(post {single['A_err_post']:.3f}, boot {single['A_err_boot']:.3f}; "
+        f"(post {single['A_err_post']:.3f} x "
+        f"{single['shared_noise_inflation']:.2f}; boot "
+        f"{single['A_err_boot']:.3f}, block {single['A_err_block']:.3f}; "
         f"<w> = {single['mean_reliability']:.2f})")
 
     # bracketing sensitivity: ALL MC variance treated as classical
@@ -305,12 +337,12 @@ def stage_fit(args):
 
     # components: attach the (tiny) zero-point noise half-and-half
     two = fit_two_component(
-        d.kappa_gal_ext.to_numpy(),
+        (d.kappa_gal_ext + (d.Tpost - d.P)).to_numpy(),
         (d.rvar_gal_cl + 0.5 * d.var_zp).to_numpy(),
         d.kappa_cl_ext.to_numpy(),
         (d.rvar_cl_cl + 0.5 * d.var_zp).to_numpy(),
         zbin, y, sig2_y, rng=rng, n_boot=max(args.n_boot // 2, 20),
-        s2g_berk=np.clip(d.rvar_gal_tot - d.rvar_gal_cl, 0, None).to_numpy(),
+        s2g_berk=d.rvar_Tpost.to_numpy(),
         s2c_berk=np.clip(d.rvar_cl_tot - d.rvar_cl_cl, 0, None).to_numpy())
     log(f"two-comp: A_gal = {two['A_gal']:.3f} +- {two['A_gal_err']:.3f} | "
         f"A_cl = {two['A_cl']:.3f} +- {two['A_cl_err']:.3f} "
@@ -326,8 +358,11 @@ def stage_fit(args):
                     "classical (M* measurement, richness mass, zero "
                     "point; drives shrinkage) and Berkson (photo-z p(z), "
                     "SMHM/c intrinsic scatter, miscentering; residual "
-                    "only); alpha profiled, flat prior on A; errors = "
-                    "posterior std (+) bootstrap re-estimating tau_b")}
+                    "only; galaxy tier from the full halo-mass "
+                    "posterior); predictor = catalog kappa_ext plus the "
+                    "conditional-mean correction; intercept profiled "
+                    "per bin, flat prior on A; error = posterior std x "
+                    "(block / independent bootstrap scatter)")}
     fjson.write_text(json.dumps(out, indent=2, default=float))
     log(f"saved {fjson}")
 
@@ -346,7 +381,7 @@ def stage_robustness(args):
     d = load_merged()
     rng = np.random.default_rng(1618)
     x, y, zbin, s2_cl, s2_bk, sig2_y, rb = prep_arrays(d, args.afid)
-    grid = np.linspace(-1.0, 3.0, 101)
+    grid = np.linspace(-4.0, 6.0, 251)
     out = {"headline": _quick_A(d, args.afid)}
     A_obs = out["headline"][0]
     log(f"headline latent A = {A_obs:.3f} (N={len(d)})")
@@ -415,7 +450,9 @@ def main():
     ap.add_argument("--n-mc", type=int, default=64)
     ap.add_argument("--limit", type=int, default=0,
                     help="stage 1: max SNe per group (0 = all; for timing)")
-    ap.add_argument("--n-boot", type=int, default=200)
+    # the block/independent bootstrap ratio needs ~1000 resamples each
+    # to be known to a few per cent
+    ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--afid", type=float, default=0.79)
     args = ap.parse_args()
     if args.noise:

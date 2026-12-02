@@ -23,14 +23,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from snkappa.latent import fit_amplitude
-from latent_fit import load_merged, prep_arrays, survey_paths
+from latent_fit import load_merged, prep_arrays, sky_blocks, survey_paths
 from joint_fit import match_pairs
 
 OUT = Path("output/joint/joint_latent.json")
 
 
-def main():
-    rng = np.random.default_rng(31415)
+def joint_frame():
+    """The deduplicated joint sample with its per-SN noise variances."""
     frames = []
     for survey, tag in (("des", "DES"), ("union3", "Union3"),
                         ("pantheon", "PantheonP")):
@@ -69,15 +69,40 @@ def main():
         rep.append(m[np.argmin(sig[m])])
     r = d.iloc[rep].reset_index(drop=True)
     print(f"unique sightlines: {len(r)}")
+    return r
 
+
+def main():
+    rng = np.random.default_rng(31415)
+    r = joint_frame()
     fit = fit_amplitude(r.x.to_numpy(), r.s2c.to_numpy(),
                         r.zbin.to_numpy(), r.y.to_numpy(),
-                        r.sig2y.to_numpy(), rng=rng, n_boot=200,
-                        s2_berk=r.s2b.to_numpy())
+                        r.sig2y.to_numpy(), rng=rng, n_boot=3000,
+                        s2_berk=r.s2b.to_numpy(), blocks=sky_blocks(r))
     print(f"JOINT latent EIV: A = {fit['A']:.3f} +- {fit['A_err']:.3f} "
-          f"(post {fit['A_err_post']:.3f}, boot {fit['A_err_boot']:.3f}; "
+          f"(post {fit['A_err_post']:.3f} x "
+          f"{fit['shared_noise_inflation']:.2f}; boot "
+          f"{fit['A_err_boot']:.3f}, block {fit['A_err_block']:.3f}; "
           f"<w> = {fit['mean_reliability']:.2f})")
-    OUT.write_text(json.dumps({"n_unique": len(r), "joint_latent": fit},
+    # bracket: every noise term treated as classical (over-shrinks)
+    allcl = fit_amplitude(r.x.to_numpy(), (r.s2c + r.s2b).to_numpy(),
+                          r.zbin.to_numpy(), r.y.to_numpy(),
+                          r.sig2y.to_numpy())
+    print(f"  bracket (all-classical): A = {allcl['A']:.3f}")
+    # weighted (attenuated) fit against the same conditional-mean
+    # predictor, for comparison with the catalog-prediction fit of
+    # joint_fit.py
+    from snkappa.fitting import bootstrap_slope
+    from snkappa.latent import SLOPE_TH
+    bw, ew = bootstrap_slope(r.x.to_numpy(), r.y.to_numpy(),
+                             r.MUERR.to_numpy(), rng,
+                             cells=r.zbin.to_numpy())
+    wcm = [bw / SLOPE_TH, ew / abs(SLOPE_TH)]
+    print(f"  weighted fit, conditional-mean predictor: A = {wcm[0]:.3f} "
+          f"+- {wcm[1]:.3f}")
+    OUT.write_text(json.dumps({"n_unique": len(r), "joint_latent": fit,
+                               "all_classical_bracket": allcl["A"],
+                               "weighted_conditional_mean": wcm},
                               indent=2, default=float))
     print(f"saved {OUT}")
 

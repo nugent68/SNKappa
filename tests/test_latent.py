@@ -101,3 +101,52 @@ def test_latent_bin_intercepts_absorb_bin_offsets():
                             sig2y, n_boot=0)
     two0 = fit_two_component(x, s2, 0.3 * x, s2, zbin, y, sig2y, n_boot=0)
     assert abs(two["A_gal"] - two0["A_gal"]) < 1e-6
+
+
+def test_posterior_sampler_matches_the_smhm_posterior():
+    """Draws of log M_h from the SMHM posterior are centred on the
+    posterior mean the halo model uses, widen with stellar mass, and are
+    wider than the 0.18 dex Gaussian at the massive end."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent
+                           / "scripts"))
+    import berkson_calibration as bc
+    import union3_full as uf
+    from snkappa.halos import HaloModel
+
+    cosmo = uf.make_cfg((0.0, 0.0), 1.0, 200).cosmo
+    hm = HaloModel(uf.HaloModelConfig(), cosmo, 1.0)
+    smp = bc.PosteriorSampler(hm)
+    rng = np.random.default_rng(3)
+    z = rng.standard_normal(40000)
+    b = int(hm.zbin_index(0.3))
+    lo = smp(np.full(z.size, 10.0), b, z)
+    hi = smp(np.full(z.size, 11.3), b, z)
+    assert abs(lo.mean()) < 0.01 and abs(hi.mean()) < 0.02
+    assert lo.std() < 0.18 < hi.std()
+    assert 0.3 < hi.std() < 0.6
+
+
+def test_error_is_posterior_width_scaled_for_shared_noise():
+    """The quoted error is the posterior width, not posterior (+)
+    bootstrap. Residual noise shared within spatial blocks, which the
+    likelihood does not model, shows up as block/independent bootstrap
+    ratio > 1 and inflates the error; independent noise does not."""
+    rng = np.random.default_rng(17)
+    x, s2, zbin, y, sig2y, xi = _make_data(rng, n=3000, a_true=1.0)
+    blocks = np.arange(x.size) // 15
+    fit = fit_amplitude(x, s2, zbin, y, sig2y, rng=rng, n_boot=80,
+                        blocks=blocks)
+    assert fit["A_err"] == fit["A_err_post"] * fit["shared_noise_inflation"]
+    assert fit["shared_noise_inflation"] < 1.25
+    assert fit["A_err"] < np.hypot(fit["A_err_post"], fit["A_err_boot"])
+    # make the predictor and the residual noise common within each block
+    # (the latter scaled like sig_y): fewer effective sight lines
+    xs = np.repeat(x[::15], 15)[:x.size]
+    shared = np.repeat(rng.standard_normal(x.size // 15 + 1), 15)[:x.size]
+    ys = SLOPE_TH * xs + shared * np.sqrt(sig2y) * 1.5 \
+        + rng.standard_normal(x.size) * np.sqrt(sig2y) * 0.3
+    fit_s = fit_amplitude(xs, s2, zbin, ys, sig2y, rng=rng, n_boot=80,
+                          blocks=blocks)
+    assert fit_s["shared_noise_inflation"] > 1.5

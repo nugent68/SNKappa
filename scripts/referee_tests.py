@@ -578,16 +578,24 @@ def s5b_zcomplete(rep, kap, salt, dz=0.1, f_max=0.05, edge=0.5):
     return out
 
 
-def budget(dust_sigma, a_latent, a_ref=0.79, sys_ref=0.126):
+def budget(dust_sigma, a_latent, estimator_frac, a_ref=0.79,
+           sys_ref=0.126):
     """Systematic budget on the LATENT amplitude (referee R2, R3).
 
-    The pre-existing budget is multiplicative and was evaluated at
+    The prediction budget is multiplicative and was evaluated at
     A = 0.79, so it must be rescaled before being carried onto
     A_latent; the dust term is an absolute shift in A and is added as
     an uncertainty, while its (one-sided, non-negative) central value
     is reported as a bias but NOT applied -- it is only 1.1 sigma.
+
+    estimator_frac is the largest fractional bias of the latent fit in
+    the recovery simulations (scripts/latent_recovery.py): how far it
+    lands from an input A = 1 across the latent distributions tried.
+    It is multiplicative too and is added in quadrature to the
+    prediction terms.
     """
-    frac = sys_ref / a_ref
+    frac_pred = sys_ref / a_ref
+    frac = float(np.hypot(frac_pred, estimator_frac))
     sys_scaled = frac * a_latent
     total = float(np.hypot(sys_scaled, dust_sigma))
     return {"components_at_A_0.79": {"halo_chain": 0.10,
@@ -596,15 +604,19 @@ def budget(dust_sigma, a_latent, a_ref=0.79, sys_ref=0.126):
                                      "mstar_calibration": 0.03,
                                      "photoz": 0.02},
             "quadrature_at_A_0.79": round(float(sys_ref), 3),
+            "fractional_prediction": round(float(frac_pred), 4),
+            "fractional_latent_estimator": round(float(estimator_frac), 4),
             "fractional": round(float(frac), 4),
             "rescaled_to_A_latent": round(float(sys_scaled), 3),
             "dust_sigma": round(float(dust_sigma), 3),
             "total_on_A_latent": round(total, 3),
             "a_latent": round(float(a_latent), 3),
-            "note": ("multiplicative budget (evaluated at A = 0.79, "
-                     "i.e. as a fraction of the signal) rescaled to "
-                     "the joint latent amplitude, then the measured "
-                     "dust uncertainty added in quadrature")}
+            "note": ("multiplicative budget (prediction terms "
+                     "evaluated at A = 0.79, i.e. as a fraction of the "
+                     "signal, plus the latent estimator's recovery "
+                     "bias) rescaled to the joint latent amplitude, "
+                     "then the measured dust uncertainty added in "
+                     "quadrature")}
 
 
 # ----------------------------------------------------------------- S7b
@@ -776,7 +788,12 @@ def main():
     if dj:
         a_lat = json.loads(Path("output/joint/joint_latent.json")
                            .read_text())["joint_latent"]["A"]
-        res["R2_R3_budget"] = budget(abs(dj["implied_delta_A"][1]), a_lat)
+        rec = json.loads(Path("output/joint/latent_recovery.json")
+                         .read_text())
+        est = max(abs(s_["A_mean"] - 1.0) for s_ in rec["simulations"]
+                  if s_["a_true"] == 1.0)
+        res["R2_R3_budget"] = budget(abs(dj["implied_delta_A"][1]), a_lat,
+                                     est)
     OUT.write_text(json.dumps(res, indent=2, default=float))
 
     j = res["S3_dust"].get("joint", {})
@@ -827,7 +844,9 @@ def main():
     b = res.get("R2_R3_budget")
     if b:
         print(f"R2/R3 systematic on A_latent: {b['rescaled_to_A_latent']} "
-              f"(rescaled) (+) {b['dust_sigma']} (dust) = "
+              f"(rescaled; prediction {b['fractional_prediction']:.3f} "
+              f"(+) estimator {b['fractional_latent_estimator']:.3f}) "
+              f"(+) {b['dust_sigma']} (dust) = "
               f"{b['total_on_A_latent']}")
     m = res["S5_magbias"]
     if "A_faint_only" in m:

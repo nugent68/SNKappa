@@ -15,8 +15,14 @@ from __future__ import annotations
 import numpy as np
 
 
-def mc_kappa_raw(cfg, engine, rng, exclude_mask):
-    """Draws of kappa_raw for the SN sightline; returns array [n_mc]."""
+def mc_kappa_raw(cfg, engine, rng, exclude_mask, smhm_draw=None):
+    """Draws of kappa_raw for the SN sightline; returns array [n_mc].
+
+    smhm_draw: optional callable (logmstar, zbin_index, zscore) -> offset
+    in log M_h from the posterior mean, replacing the default Gaussian
+    smhm_scatter_dex draw; zscore is the standard-normal deviate behind
+    that default draw, so the random stream is unchanged.
+    """
     hm = engine.hm
     n_mc = cfg.montecarlo.n_mc
     r_ap = cfg.los.aperture_radius_arcmin * 60.0
@@ -86,8 +92,10 @@ def mc_kappa_raw(cfg, engine, rng, exclude_mask):
             flat_gidx[m],
             {k: v[m] for k, v in flat_mags.items()},
             np.full(m.sum(), zb)) + flat_ml[m]
+        dlogm = flat_smhm[m] if smhm_draw is None else smhm_draw(
+            logms, b, flat_smhm[m] / hcfg.smhm_scatter_dex)
         rhos, rs, tau = hm.halo_params(
-            logms, np.full(m.sum(), b), dlogm=flat_smhm[m], dlogc=flat_c[m])
+            logms, np.full(m.sum(), b), dlogm=dlogm, dlogc=flat_c[m])
         amp = rhos * rs / engine.sigcr[b]
         x = flat_theta[m] / (rs / hm.da[b] * 206264.806)
         k = amp * hm.sigma_dimless(x, tau)

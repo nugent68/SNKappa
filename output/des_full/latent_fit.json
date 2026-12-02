@@ -1,29 +1,35 @@
 {
   "n_sn": 1450,
   "afid": 0.79,
-  "n_boot": 200,
+  "n_boot": 1000,
   "single": {
-    "A": 1.5440742890796573,
-    "A_err_post": 0.42003069713367935,
-    "A_err_boot": 0.4651228414130835,
-    "A_err": 0.6267096968603446,
-    "mean_reliability": 0.8835830933812263
+    "A": 1.3275367229054502,
+    "A_err_post": 0.3890556799669825,
+    "A_err_boot": 0.428648026361739,
+    "A_err_block": 0.3964686173744232,
+    "shared_noise_inflation": 1.0,
+    "A_err": 0.3890556799669825,
+    "mean_reliability": 0.8902073187668765
   },
   "single_all_classical_bracket": {
-    "A": 1.9730965212658351,
-    "A_err_post": 0.49063160713153964,
+    "A": 1.902226563979638,
+    "A_err_post": 0.5245345250107134,
     "A_err_boot": 0.0,
-    "A_err": 0.49063160713153964,
-    "mean_reliability": 0.7950955700257529
+    "A_err_block": 0.0,
+    "shared_noise_inflation": 1.0,
+    "A_err": 0.5245345250107134,
+    "mean_reliability": 0.7575129952997665
   },
   "two_component": {
-    "A_gal": 1.8953908725389779,
-    "A_gal_err": 0.7848431035632396,
-    "A_cl": 1.6924022590323926,
-    "A_cl_err": 0.8516715543321697,
-    "corr": -0.039040593108714224
+    "A_gal": 1.431284759778217,
+    "A_gal_err": 0.540801017004088,
+    "A_gal_err_boot": 0.5305675690190236,
+    "A_cl": 1.7019080466269159,
+    "A_cl_err": 0.6022280450397409,
+    "A_cl_err_boot": 0.656203087362485,
+    "corr": -0.06440896739121728
   },
   "mean_s2_classical": 2.6774115565404026e-05,
-  "mean_s2_berkson": 2.060573761846957e-05,
-  "note": "empirical-Bayes EIV fit (snkappa.latent): Gaussian per-z-bin latent prior; per-SN MC noise split into classical (M* measurement, richness mass, zero point; drives shrinkage) and Berkson (photo-z p(z), SMHM/c intrinsic scatter, miscentering; residual only); alpha profiled, flat prior on A; errors = posterior std (+) bootstrap re-estimating tau_b"
+  "mean_s2_berkson": 2.787985213887921e-05,
+  "note": "empirical-Bayes EIV fit (snkappa.latent): Gaussian per-z-bin latent prior; per-SN MC noise split into classical (M* measurement, richness mass, zero point; drives shrinkage) and Berkson (photo-z p(z), SMHM/c intrinsic scatter, miscentering; residual only; galaxy tier from the full halo-mass posterior); predictor = catalog kappa_ext plus the conditional-mean correction; intercept profiled per bin, flat prior on A; error = posterior std x (block / independent bootstrap scatter)"
 }
