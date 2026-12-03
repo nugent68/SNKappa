@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-02 — Closure residuals propagated; latent predictor back to the catalogue prediction
+
+- **Closure propagation** (`scripts/closure_propagation.py`,
+  `montecarlo.mc_kappa_raw(amp_scale=)`): every foreground galaxy's
+  convergence is scaled by the one-halo closure ratio A_1h of its lens
+  bin (4 BOSS×KiDS + 5 DESI bins), interpolated in lens redshift or in
+  stellar mass, and each sight line re-evaluated with common random
+  numbers. Joint amplitudes, catalogue prediction → closure-scaled:
+  weighted 0.881 → 0.872–0.889; latent 1.247 → 1.232–1.261 (classical),
+  0.880 → 0.879–0.887 (Berkson). So the closure residuals move the
+  amplitude by ≤ 1%; they partly cancel (A_1h 0.94–0.98 below z = 0.3,
+  1.16–1.18 at z = 0.5–0.6). A uniform +10% on the galaxy tier moves it
+  by 1–4% (the cluster tier carries much of the leverage). The DESI LRG
+  z = 0.6–0.8 bin (A_1h = 1.43 ± 0.03, HSC only), not previously quoted
+  in the paper, changes nothing at the third decimal.
+- **The halo-chain term (0.10 at A = 0.79, 13%) is therefore
+  conservative** and is kept; it is now supported by a propagation
+  rather than asserted.
+- **Latent predictor reverted to the catalogue κ_ext**
+  (`prep_arrays(predictor="catalog")`, the default). The conditional-mean
+  correction adopted earlier today raised the galaxy tier by 6% in slope
+  on a halo-posterior argument, but stacked lensing IS the conditional
+  mean, and the closure ratios at z < 0.4 (0.94–1.03) do not show that
+  excess. `predictor="conditional_mean"` is kept as a recorded variant
+  (latent 1.165 / 0.854, weighted 0.845): a 3–7% difference that sits
+  inside the halo-chain term. The posterior-based Berkson variance, the
+  posterior-width error and the recovery test are unchanged in kind.
+- **Results:** joint latent 1.25 ± 0.32 (stat) ± 0.30 (sys) with the
+  cluster scatter classical, 0.88 ± 0.19 ± 0.26 with it Berkson (under
+  which the latent fit returns the weighted amplitude). DES / Union3.1 /
+  Pantheon+: 1.50 ± 0.40 / 0.65 ± 0.69 / 0.81 ± 0.88 and 0.90 ± 0.24 /
+  0.83 ± 0.37 / 0.84 ± 0.61. All noise as classical: 1.73. Recovery on
+  the new design: A = 1 → 0.99, 0.95, 1.08; coverage 66–71% (1σ),
+  94–96% (2σ); estimator term 7.8%.
+- The diffuse-mass bias reverts to (−0.08 ± 0.10) A (the mock's
+  A_mock = 1.08 ± 0.10 against the catalogue prediction).
+
 ## 2026-12-02 — Latent amplitude bracketed over the cluster mass-error model; selection sign
 
 - **Cluster richness–mass scatter read two ways**

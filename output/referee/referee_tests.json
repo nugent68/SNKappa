@@ -463,12 +463,12 @@
     },
     "quadrature_at_A_0.79": 0.126,
     "fractional_prediction": 0.1595,
-    "fractional_latent_estimator": 0.0814,
-    "fractional": 0.1791,
-    "rescaled_to_A_latent": 0.209,
+    "fractional_latent_estimator": 0.0784,
+    "fractional": 0.1777,
+    "rescaled_to_A_latent": 0.222,
     "dust_sigma": 0.206,
-    "total_on_A_latent": 0.293,
-    "a_latent": 1.165,
+    "total_on_A_latent": 0.302,
+    "a_latent": 1.247,
     "note": "multiplicative budget (prediction terms evaluated at A = 0.79, i.e. as a fraction of the signal, plus the latent estimator's recovery bias) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
   },
   "R2_R3_budget_cluster_berkson": {
@@ -481,12 +481,12 @@
     },
     "quadrature_at_A_0.79": 0.126,
     "fractional_prediction": 0.1595,
-    "fractional_latent_estimator": 0.0814,
-    "fractional": 0.1791,
-    "rescaled_to_A_latent": 0.153,
+    "fractional_latent_estimator": 0.0784,
+    "fractional": 0.1777,
+    "rescaled_to_A_latent": 0.156,
     "dust_sigma": 0.206,
-    "total_on_A_latent": 0.256,
-    "a_latent": 0.854,
+    "total_on_A_latent": 0.258,
+    "a_latent": 0.88,
     "note": "multiplicative budget (prediction terms evaluated at A = 0.79, i.e. as a fraction of the signal, plus the latent estimator's recovery bias) rescaled to the joint latent amplitude, then the measured dust uncertainty added in quadrature"
   }
 }

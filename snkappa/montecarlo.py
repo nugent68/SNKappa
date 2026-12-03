@@ -15,13 +15,18 @@ from __future__ import annotations
 import numpy as np
 
 
-def mc_kappa_raw(cfg, engine, rng, exclude_mask, smhm_draw=None):
+def mc_kappa_raw(cfg, engine, rng, exclude_mask, smhm_draw=None,
+                 amp_scale=None):
     """Draws of kappa_raw for the SN sightline; returns array [n_mc].
 
     smhm_draw: optional callable (logmstar, zbin_index, zscore) -> offset
     in log M_h from the posterior mean, replacing the default Gaussian
     smhm_scatter_dex draw; zscore is the standard-normal deviate behind
     that default draw, so the random stream is unchanged.
+
+    amp_scale: optional callable (logmstar, zbin_index) -> factor applied
+    to each galaxy's convergence (used to propagate lensing-closure
+    residuals, scripts/closure_propagation.py).
     """
     hm = engine.hm
     n_mc = cfg.montecarlo.n_mc
@@ -99,6 +104,8 @@ def mc_kappa_raw(cfg, engine, rng, exclude_mask, smhm_draw=None):
         amp = rhos * rs / engine.sigcr[b]
         x = flat_theta[m] / (rs / hm.da[b] * 206264.806)
         k = amp * hm.sigma_dimless(x, tau)
+        if amp_scale is not None:
+            k = k * amp_scale(logms, b)
         np.add.at(kappa_draws, draw_of[m], k)
 
     return kappa_draws

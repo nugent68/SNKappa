@@ -273,8 +273,12 @@ def load_merged(csv_path="output/des_full/des_all_kappa.csv",
 
 
 def prep_arrays(d, afid, delensed_weights=False,
-                cluster_scatter="classical"):
+                cluster_scatter="classical", predictor="catalog"):
     """(x, y, zbin, s2_cl, s2_bk, sig2_y, rb) for the EIV fit.
+
+    predictor: "catalog" (default) uses kappa_ext as released;
+    "conditional_mean" adds the halo-posterior correction (see below),
+    kept as a variant for the halo-chain systematic.
 
     cluster_scatter: how the richness-mass scatter of the cluster tier
     enters. "classical": the catalogue mass is a noisy measurement that
@@ -287,6 +291,8 @@ def prep_arrays(d, afid, delensed_weights=False,
     """
     if cluster_scatter not in ("classical", "berkson"):
         raise ValueError(f"cluster_scatter: {cluster_scatter}")
+    if predictor not in ("catalog", "conditional_mean"):
+        raise ValueError(f"predictor: {predictor}")
     zbin = d.zbin.to_numpy()
     # classical (shrinkage-driving) vs Berkson (residual-only) split.
     # The galaxy-tier Berkson variance is the variance of the convergence
@@ -301,12 +307,18 @@ def prep_arrays(d, afid, delensed_weights=False,
         s2_cl = (d.rvar_gal_cl + d.var_zp).to_numpy()
         s2_bk = (d.rvar_Tpost + d.rvar_cl_tot).to_numpy()
     # For scatter to be Berkson the predictor must be the conditional
-    # MEAN convergence. The catalog value is an NFW profile at the
-    # posterior-mean log M_h, which is not that mean (the profile is
-    # nonlinear in mass), so the per-sight-line difference between the
-    # posterior mean (Tpost) and the point value (P) is added here. The
-    # cluster tier is already marginalized in the catalog.
-    x = (d.kappa_ext + (d.Tpost - d.P)).to_numpy()
+    # MEAN convergence. Stacked galaxy-galaxy lensing measures that mean
+    # directly, and scaling every galaxy by its closure ratio moves the
+    # joint amplitude by <= 2% (scripts/closure_propagation.py), so the
+    # catalog prediction is used as released. A halo-model argument says
+    # otherwise -- an NFW profile at the posterior-mean log M_h is below
+    # the mean over the posterior, by 6% in galaxy-tier slope -- but the
+    # closure ratios at z < 0.4 (0.94-1.03) do not show that excess.
+    # predictor="conditional_mean" applies it (latent A falls by 7%) and
+    # is kept as a variant; the difference sits in the halo-chain term.
+    x = d.kappa_ext.to_numpy()
+    if predictor == "conditional_mean":
+        x = x + (d.Tpost - d.P).to_numpy()
     y = d.hr.to_numpy()
 
     muerr2 = d.MUERR.to_numpy() ** 2
@@ -364,7 +376,7 @@ def stage_fit(args):
 
     # components: attach the (tiny) zero-point noise half-and-half
     two = fit_two_component(
-        (d.kappa_gal_ext + (d.Tpost - d.P)).to_numpy(),
+        d.kappa_gal_ext.to_numpy(),
         (d.rvar_gal_cl + 0.5 * d.var_zp).to_numpy(),
         d.kappa_cl_ext.to_numpy(),
         (d.rvar_cl_cl + 0.5 * d.var_zp).to_numpy(),
@@ -387,8 +399,8 @@ def stage_fit(args):
                     "point; drives shrinkage) and Berkson (photo-z p(z), "
                     "SMHM/c intrinsic scatter, miscentering; residual "
                     "only; galaxy tier from the full halo-mass "
-                    "posterior); predictor = catalog kappa_ext plus the "
-                    "conditional-mean correction; intercept profiled "
+                    "posterior); predictor = catalog kappa_ext; "
+                    "intercept profiled "
                     "per bin, flat prior on A; error = posterior std x "
                     "(block / independent bootstrap scatter)")}
     fjson.write_text(json.dumps(out, indent=2, default=float))

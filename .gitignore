@@ -20,6 +20,7 @@ output/mock_dc2/*
 !output/des_full/latent_fit.json
 !output/des_full/latent_noise.csv
 !output/des_full/berkson_calibration.csv
+!output/des_full/closure_propagation.csv
 !output/des_full/latent_robustness.json
 !output/des_full/moments_test.json
 !output/des_full/delens_demo.json
@@ -64,15 +65,18 @@ output/joint/*
 !output/joint/joint_fit.json
 !output/joint/joint_latent.json
 !output/joint/berkson_calibration.json
+!output/joint/closure_propagation.json
 !output/joint/latent_recovery.json
 !output/union3/extra_stats.json
 !output/pantheon/extra_stats.json
 !output/union3/latent_fit.json
 !output/union3/latent_noise.csv
 !output/union3/berkson_calibration.csv
+!output/union3/closure_propagation.csv
 !output/pantheon/latent_fit.json
 !output/pantheon/latent_noise.csv
 !output/pantheon/berkson_calibration.csv
+!output/pantheon/closure_propagation.csv
 !output/figs_apj/
 output/figs_apj/*
 !output/figs_apj/paper_stats_apj.json

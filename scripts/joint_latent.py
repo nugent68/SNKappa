@@ -29,16 +29,17 @@ from joint_fit import match_pairs
 OUT = Path("output/joint/joint_latent.json")
 
 
-def joint_frame(cluster_scatter="classical"):
+def joint_frame(cluster_scatter="classical", predictor="catalog"):
     """The deduplicated joint sample with its per-SN noise variances
-    (cluster_scatter as in latent_fit.prep_arrays)."""
+    (cluster_scatter and predictor as in latent_fit.prep_arrays)."""
     frames = []
     for survey, tag in (("des", "DES"), ("union3", "Union3"),
                         ("pantheon", "PantheonP")):
         kcsv, ncsv, _ = survey_paths(survey)
         d = load_merged(kcsv, noise_csv=ncsv)
         x, y, zbin, s2c, s2b, sig2y, _ = prep_arrays(
-            d, afid=0.79, cluster_scatter=cluster_scatter)
+            d, afid=0.79, cluster_scatter=cluster_scatter,
+            predictor=predictor)
         f = pd.DataFrame({"x": x, "y": y, "s2c": s2c, "s2b": s2b,
                           "sig2y": sig2y,
                           "zbin": [f"{tag}|{z}" for z in zbin],
@@ -91,17 +92,26 @@ def main():
                           r.zbin.to_numpy(), r.y.to_numpy(),
                           r.sig2y.to_numpy())
     print(f"  bracket (all-classical): A = {allcl['A']:.3f}")
-    # weighted (attenuated) fit against the same conditional-mean
-    # predictor, for comparison with the catalog-prediction fit of
-    # joint_fit.py
+    # variant: the conditional-mean predictor (halo-posterior correction
+    # applied to the galaxy tier), weighted and latent, for the
+    # halo-chain systematic
     from snkappa.fitting import bootstrap_slope
     from snkappa.latent import SLOPE_TH
-    bw, ew = bootstrap_slope(r.x.to_numpy(), r.y.to_numpy(),
-                             r.MUERR.to_numpy(), rng,
-                             cells=r.zbin.to_numpy())
+    cm = {}
+    for cs in ("classical", "berkson"):
+        rc = joint_frame(cluster_scatter=cs, predictor="conditional_mean")
+        fc = fit_amplitude(rc.x.to_numpy(), rc.s2c.to_numpy(),
+                           rc.zbin.to_numpy(), rc.y.to_numpy(),
+                           rc.sig2y.to_numpy(), s2_berk=rc.s2b.to_numpy())
+        cm[f"latent_{cs}"] = [fc["A"], fc["A_err_post"]]
+    bw, ew = bootstrap_slope(rc.x.to_numpy(), rc.y.to_numpy(),
+                             rc.MUERR.to_numpy(), rng,
+                             cells=rc.zbin.to_numpy())
     wcm = [bw / SLOPE_TH, ew / abs(SLOPE_TH)]
-    print(f"  weighted fit, conditional-mean predictor: A = {wcm[0]:.3f} "
-          f"+- {wcm[1]:.3f}")
+    cm["weighted"] = wcm
+    print(f"  conditional-mean predictor: weighted {wcm[0]:.3f} +- "
+          f"{wcm[1]:.3f}; latent {cm['latent_classical'][0]:.3f} "
+          f"(classical), {cm['latent_berkson'][0]:.3f} (Berkson)")
     # the other reading of the cluster richness-mass scatter: Berkson
     rb = joint_frame(cluster_scatter="berkson")
     fit_b = fit_amplitude(rb.x.to_numpy(), rb.s2c.to_numpy(),
@@ -115,7 +125,7 @@ def main():
     OUT.write_text(json.dumps({"n_unique": len(r), "joint_latent": fit,
                                "joint_latent_cluster_berkson": fit_b,
                                "all_classical_bracket": allcl["A"],
-                               "weighted_conditional_mean": wcm},
+                               "conditional_mean_variant": cm},
                               indent=2, default=float))
     print(f"saved {OUT}")
 
